@@ -80,19 +80,21 @@ Covered global crude imports stayed roughly flat (+1.2%): averaging `38,894 KBD`
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | China Russia Share (`GACC`, %) | 49 / 49 | 15.45% | 18.53% | +2.410 (0.0045) | +0.020 (0.5336) | 6.25 (0.0028) |
 | China Strict Share (`Rus+Iran+Ven`, %) | 49 / 49 | 19.39% | 18.63% | +5.500 (0.0001) | +0.299 (0.0000) | 65.48 (<0.0001) |
-| China Broad Share (`+Malaysia`, %) | 49 / 49 | 21.95% | 28.81% | +9.673 (0.0000) | +0.365 (0.0000) | 60.08 (<0.0001) |
+| China Broad Share (`+Malaysia+Indonesia`, %) | 49 / 49 | 22.11% | 29.67% | +8.439 (0.0000) | +0.441 (0.0000) | 90.93 (<0.0001) |
 | Türkiye Russia Share (`EPDK`, %) | 49 / 49 | 17.42% | 43.29% | +16.757 (0.0018) | +0.357 (0.0946) | 5.69 (0.0047) |
 | Global Covered (`CN+TR Strict`, %) | 49 / 49 | 5.25% | 5.94% | +0.974 (0.0006) | +0.064 (0.0000) | 38.57 (<0.0001) |
-| Global Covered (`CN+TR Broad`, %) | 49 / 49 | 5.93% | 8.83% | +1.992 (0.0004) | +0.086 (0.0000) | 34.32 (<0.0001) |
+| Global Covered (`CN+TR Broad`, %) | 49 / 49 | 5.97% | 9.08% | +1.620 (0.0006) | +0.109 (0.0000) | 56.42 (<0.0001) |
 | India Russia Share (`DGCIS/JODI`, %) | 10 / 49 | 2.22% | 30.55% | +17.112 (0.0000) | -0.006 (0.9937) | 8.70 (0.0005) |
 | Global Zero-Assumption (`Strict`, %) | 10 / 49 | 4.81% | 9.65% | +2.270 (0.0008) | -0.041 (0.6886) | 7.70 (0.0011) |
-| Global Zero-Assumption (`Broad`, %) | 10 / 49 | 5.79% | 12.54% | +2.467 (0.0109) | -0.153 (0.2953) | 7.16 (0.0017) |
+| Global Zero-Assumption (`Broad`, %) | 10 / 49 | 5.82% | 12.79% | +2.207 (0.0149) | -0.116 (0.3650) | 6.60 (0.0027) |
 
-*Note:* India and the full global zero-assumption series start in `2021-04`, the earliest month available on the DGCIS portal. [`src/transform.py`](src/transform.py) now also includes Indonesia STS (`CN_Indonesia_KBD`) inside `CN_Broad_KBD` / `Zero_Broad_KBD` (run `python main.py --skip-extract` locally to refresh the `Broad` rows and `zero_assumption_shares.png`).
+*Note:* India and the full global zero-assumption series start in `2021-04`, the earliest month available on the DGCIS portal. `Broad` includes both Malaysia and Indonesia STS flows (`CN_Malaysia_KBD` + `CN_Indonesia_KBD`).
 
 In Chinese customs data (`GACC`, excluding `russia`, `iran`, `venezuela`, `malaysia`, and `indonesia` from the benchmark basket), Russian crude shifted from a small pre-war premium (`-$0.36/bbl` spread) to an average post-war discount (`+$5.87/bbl`, a `$6.23/bbl` swing). In the level OLS regression (`N = 98`), a `$10/bbl` wider discount corresponds to roughly `+1.00 pp` higher Russian import share in China (`p = 0.1237`, $R^2 = 0.53$, Adj. $\bar{R}^2 = 0.44$).
 
 ![Zero-assumption sanctioned crude shares among major buyers and covered global imports](docs/images/zero_assumption_shares.png)
+
+![Russian crude customs discount versus China's Russian import share](docs/images/china_russia_discount_vs_share.png)
 
 ### 3.2 Currency Settlement Findings (`data/assumptions/`)
 
