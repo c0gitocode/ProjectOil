@@ -133,7 +133,7 @@ def plot_zero_assumption() -> None:
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14, 10), sharex=True)
     for col, lbl, color, ls in (
         ("CN_Strict_Share_Pct", "China Strict Share (Russia+Iran+Ven %)", ORANGE, "-"),
-        ("CN_Broad_Share_Pct", "China Broad Share (+Malaysia %)", "#e7298a", "--"),
+        ("CN_Broad_Share_Pct", "China Broad Share (+Malaysia+Indonesia %)", "#e7298a", "--"),
         ("TR_Russia_Share_Pct", "Turkiye Russia Share — EPDK (%)", BLUE, "-"),
         ("IN_Russia_Share_Pct", "India Russia Share — DGCIS/JODI, 2021-04+ (%)", "#1b9e77", "-"),
     ):
@@ -149,7 +149,7 @@ def plot_zero_assumption() -> None:
     for col, lbl, color, ls in (
         ("CN_TR_Sanctioned_Broad_Share_Pct", "Global Covered Share — CN+TR Broad (2018+ %)", "#7570b3", "--"),
         ("Zero_Strict_Share_Pct", "Global Zero-Assumption — Strict: CN+IN+TR (2021-04+ %)", BLUE, "-"),
-        ("Zero_Broad_Share_Pct", "Global Zero-Assumption — Broad: +Malaysia (2021-04+ %)", ORANGE, "-"),
+        ("Zero_Broad_Share_Pct", "Global Zero-Assumption — Broad: +Malaysia+Indonesia (2021-04+ %)", ORANGE, "-"),
     ):
         if col in df.columns and df[col].notna().any():
             ax2.plot(df.index, df[col], label=lbl, color=color, lw=2.3, ls=ls)

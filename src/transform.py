@@ -532,6 +532,7 @@ def compute_zero_assumption_global(
     cn_ven = by_group["venezuela"] if "venezuela" in by_group.columns else pd.Series(0.0, index=cn_world.index)
     cn_iv = cn_iran + cn_ven
     cn_mal = by_group["malaysia"] if "malaysia" in by_group.columns else pd.Series(0.0, index=cn_world.index)
+    cn_idn = by_group["indonesia"] if "indonesia" in by_group.columns else pd.Series(0.0, index=cn_world.index)
 
     # Chinese customs CIF unit-price discount: unsanctioned benchmark minus Russia (USD/bbl)
     valid_px = non_world.dropna(subset=["USD", "Quantity_kg"]).copy()
@@ -569,6 +570,7 @@ def compute_zero_assumption_global(
             "CN_Russia_KBD": cn_rus,
             "CN_Iran_Ven_KBD": cn_iv,
             "CN_Malaysia_KBD": cn_mal,
+            "CN_Indonesia_KBD": cn_idn,
             "CN_Russia_USD_bbl": cn_rus_usd_bbl,
             "CN_Benchmark_USD_bbl": cn_bench_usd_bbl,
             "IN_Total_KBD": in_tot,
@@ -585,7 +587,7 @@ def compute_zero_assumption_global(
     df.loc[both_tr, "TR_Russia_KBD"] = np.clip(df.loc[both_tr, "TR_Russia_KBD"], 0.0, df.loc[both_tr, "TR_Total_KBD"])
 
     df["CN_Strict_KBD"] = df["CN_Russia_KBD"] + df["CN_Iran_Ven_KBD"]
-    df["CN_Broad_KBD"] = df["CN_Strict_KBD"] + df["CN_Malaysia_KBD"]
+    df["CN_Broad_KBD"] = df["CN_Strict_KBD"] + df["CN_Malaysia_KBD"] + df["CN_Indonesia_KBD"]
     df["CN_Russia_Share_Pct"] = (df["CN_Russia_KBD"] / df["CN_Total_KBD"] * 100.0).where(df["CN_Total_KBD"] > 0)
     df["CN_Strict_Share_Pct"] = (df["CN_Strict_KBD"] / df["CN_Total_KBD"] * 100.0).where(df["CN_Total_KBD"] > 0)
     df["CN_Broad_Share_Pct"] = (df["CN_Broad_KBD"] / df["CN_Total_KBD"] * 100.0).where(df["CN_Total_KBD"] > 0)

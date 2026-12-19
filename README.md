@@ -88,7 +88,7 @@ Covered global crude imports stayed roughly flat (+1.2%): averaging `38,894 KBD`
 | Global Zero-Assumption (`Strict`, %) | 10 / 49 | 4.81% | 9.65% | +2.270 (0.0008) | -0.041 (0.6886) | 7.70 (0.0011) |
 | Global Zero-Assumption (`Broad`, %) | 10 / 49 | 5.79% | 12.54% | +2.467 (0.0109) | -0.153 (0.2953) | 7.16 (0.0017) |
 
-*Note:* India and the full global zero-assumption series start in `2021-04`, the earliest month available on the DGCIS portal.
+*Note:* India and the full global zero-assumption series start in `2021-04`, the earliest month available on the DGCIS portal. [`src/transform.py`](src/transform.py) now also includes Indonesia STS (`CN_Indonesia_KBD`) inside `CN_Broad_KBD` / `Zero_Broad_KBD` (run `python main.py --skip-extract` locally to refresh the `Broad` rows and `zero_assumption_shares.png`).
 
 In Chinese customs data (`GACC`, excluding `russia`, `iran`, `venezuela`, `malaysia`, and `indonesia` from the benchmark basket), Russian crude shifted from a small pre-war premium (`-$0.36/bbl` spread) to an average post-war discount (`+$5.87/bbl`, a `$6.23/bbl` swing). In the level OLS regression (`N = 98`), a `$10/bbl` wider discount corresponds to roughly `+1.00 pp` higher Russian import share in China (`p = 0.1237`, $R^2 = 0.53$, Adj. $\bar{R}^2 = 0.44$).
 

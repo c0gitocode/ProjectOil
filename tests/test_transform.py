@@ -176,21 +176,23 @@ def test_compute_zero_assumption_global_strict_broad_discount_and_no_backfill():
     assert pd.isna(z.loc["2021-01-01", "IN_Russia_KBD"])
     assert pd.isna(z.loc["2021-01-01", "Zero_Broad_Share_Pct"])
     assert z.loc["2021-01-01", "CN_Iran_Ven_KBD"] == pytest.approx(300.0)
+    assert z.loc["2021-01-01", "CN_Indonesia_KBD"] == pytest.approx(300.0)
     assert z.loc["2021-01-01", "CN_TR_Sanctioned_Strict_KBD"] == pytest.approx(1400.0)
-    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Broad_KBD"] == pytest.approx(1900.0)
+    # CN_Broad = 1300 (Strict) + 500 (MY) + 300 (ID) = 2100; + 100 (TR) = 2200
+    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Broad_KBD"] == pytest.approx(2200.0)
 
     # Price discount check: Benchmark ($80 Saudi only; Iran/Ven/Malaysia/Indonesia excluded) - Russia ($50) = $30/bbl
     assert z.loc["2021-06-01", "CN_Russia_Discount_USD_bbl"] == pytest.approx(30.0)
     assert z.loc["2021-06-01", "GACC_vs_JODI_CN_Diff_Pct"] == pytest.approx(0.0)
 
-    # 2021-06: Strict = 1300 (CN) + 800 (IN) + 120 (TR) = 2220; Broad = +500 (MY) = 2720
+    # 2021-06: Strict = 1300 (CN) + 800 (IN) + 120 (TR) = 2220; Broad = +500 (MY) + 300 (ID) = 3020
     assert z.loc["2021-06-01", "Zero_Strict_KBD"] == pytest.approx(2220.0)
-    assert z.loc["2021-06-01", "Zero_Broad_KBD"] == pytest.approx(2720.0)
+    assert z.loc["2021-06-01", "Zero_Broad_KBD"] == pytest.approx(3020.0)
 
     # 2022-06: IN_Russia_KBD (9999) capped at JODI total (4500)
     assert z.loc["2022-06-01", "IN_Russia_KBD"] == pytest.approx(4500.0)
     assert z.loc["2022-06-01", "Zero_Strict_KBD"] == pytest.approx(1300.0 + 4500.0 + 350.0)
-    assert z.loc["2022-06-01", "Zero_Broad_KBD"] == pytest.approx(1800.0 + 4500.0 + 350.0)
+    assert z.loc["2022-06-01", "Zero_Broad_KBD"] == pytest.approx(2100.0 + 4500.0 + 350.0)
 
 
 def test_legacy_turkish_columns_auto_normalized_in_global_and_zero():

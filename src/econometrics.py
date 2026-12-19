@@ -56,7 +56,7 @@ TARGETS = {
 ZERO_TARGETS = {
     "CN_Russia_Share_Pct": "China Russian Crude Share — GACC (%)",
     "CN_Strict_Share_Pct": "China Sanctioned Share — Strict: Russia+Iran+Ven (%)",
-    "CN_Broad_Share_Pct": "China Sanctioned Share — Broad: +Malaysia (%)",
+    "CN_Broad_Share_Pct": "China Sanctioned Share — Broad: +Malaysia+Indonesia (%)",
     "TR_Russia_Share_Pct": "Turkiye Russian Crude Share — EPDK (%)",
     "CN_TR_Sanctioned_Strict_Share_Pct": "Global Covered Share — CN+TR Strict (%)",
     "CN_TR_Sanctioned_Broad_Share_Pct": "Global Covered Share — CN+TR Broad (%)",
