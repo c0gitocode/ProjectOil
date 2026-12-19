@@ -82,17 +82,15 @@ Covered global crude imports stayed roughly flat (+1.2%): averaging `38,894 KBD`
 | China Strict Share (`Rus+Iran+Ven`, %) | 49 / 49 | 19.39% | 18.63% | +5.500 (0.0001) | +0.299 (0.0000) | 65.48 (<0.0001) |
 | China Broad Share (`+Malaysia`, %) | 49 / 49 | 21.95% | 28.81% | +9.673 (0.0000) | +0.365 (0.0000) | 60.08 (<0.0001) |
 | Türkiye Russia Share (`EPDK`, %) | 49 / 49 | 17.42% | 43.29% | +16.757 (0.0018) | +0.357 (0.0946) | 5.69 (0.0047) |
-| Global Covered (`CN+TR Strict`, %) | 49 / 49 | 5.25% | 5.94% | +0.975 (0.0006) | +0.064 (0.0000) | 38.57 (<0.0001) |
-| Global Covered (`CN+TR Broad`, %) | 49 / 49 | 5.93% | 8.83% | +1.993 (0.0004) | +0.086 (0.0000) | 34.28 (<0.0001) |
+| Global Covered (`CN+TR Strict`, %) | 49 / 49 | 5.25% | 5.94% | +0.974 (0.0006) | +0.064 (0.0000) | 38.57 (<0.0001) |
+| Global Covered (`CN+TR Broad`, %) | 49 / 49 | 5.93% | 8.83% | +1.992 (0.0004) | +0.086 (0.0000) | 34.32 (<0.0001) |
 | India Russia Share (`DGCIS/JODI`, %) | 10 / 49 | 2.22% | 30.55% | +17.112 (0.0000) | -0.006 (0.9937) | 8.70 (0.0005) |
-| Global Zero-Assumption (`Strict`, %) | 10 / 49 | 4.81% | 9.65% | +2.272 (0.0008) | -0.041 (0.6896) | 7.70 (0.0011) |
-| Global Zero-Assumption (`Broad`, %) | 10 / 49 | 5.79% | 12.54% | +2.468 (0.0109) | -0.152 (0.2957) | 7.15 (0.0017) |
+| Global Zero-Assumption (`Strict`, %) | 10 / 49 | 4.81% | 9.65% | +2.270 (0.0008) | -0.041 (0.6886) | 7.70 (0.0011) |
+| Global Zero-Assumption (`Broad`, %) | 10 / 49 | 5.79% | 12.54% | +2.467 (0.0109) | -0.153 (0.2953) | 7.16 (0.0017) |
 
 *Note:* India and the full global zero-assumption series start in `2021-04`, the earliest month available on the DGCIS portal.
 
-In Chinese customs data (`GACC`), Russian crude shifted from a small pre-war premium (`~$0.35/bbl`) to an average post-war discount (`~$5.83/bbl`, a `$6.19/bbl` swing). In the level OLS regression (`N = 98`), a `$10/bbl` wider discount corresponds to roughly `+1.07 pp` higher Russian import share in China (`p = 0.0942`, $R^2 = 0.53$).
-
-*Update note:* [`src/transform.py`](src/transform.py) now also excludes Indonesia from the unsanctioned benchmark unit-price basket because shadow STS transfers shifted from eastern Malaysia toward Riau/Batam waters in mid-2025. Run `python main.py --skip-extract` locally to regenerate the updated price-discount regression table with your cached `data/processed/` files.
+In Chinese customs data (`GACC`, excluding `russia`, `iran`, `venezuela`, `malaysia`, and `indonesia` from the benchmark basket), Russian crude shifted from a small pre-war premium (`-$0.36/bbl` spread) to an average post-war discount (`+$5.87/bbl`, a `$6.23/bbl` swing). In the level OLS regression (`N = 98`), a `$10/bbl` wider discount corresponds to roughly `+1.00 pp` higher Russian import share in China (`p = 0.1237`, $R^2 = 0.53$, Adj. $\bar{R}^2 = 0.44$).
 
 ### 3.2 Currency Settlement Findings (`data/assumptions/`)
 
@@ -111,7 +109,15 @@ The evidence does not show a broad switch away from the dollar. Instead, sanctio
   * **Iraq:** `SOMO` crude export proceeds flow in USD into the Federal Reserve Bank of New York `IRAQ2` account; Central Bank of Iraq yuan rules cover only private-sector goods imports from China.
   * Viral March 2026 blog claims (such as "41% of Saudi oil in yuan" or "60% of Iraq oil in yuan") are not backed by primary filings or wire agencies and are excluded.
 
-Because no official dataset breaks down settlement currency cargo by cargo, all post-2022 estimates include a `±5%` sensitivity band (`Low`, `Baseline`, `High`) in `outputs/econometrics_sensitivity.csv`.
+Because no official dataset breaks down settlement currency cargo by cargo, all post-2022 estimates include a `±5%` sensitivity band (`Low`, `Baseline`, `High`) in `outputs/econometrics_sensitivity.csv`. Türkiye (`EPDK`) is conservatively assigned a `0%` non-USD share here since it does not report invoicing currencies and its impact on the global share is negligible (<1%); Türkiye's physical shift is tracked separately in Section 3.1.
+
+| Series (2018-01 to 2026-02) | Pre Mean | Post Mean | OLS Shift (`post`, $p$) | Slope Change (`post_trend`, $p$) | $R^2$ / Adj. $\bar{R}^2$ | Chow $F$ (`2022-02`, $p$) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Global Petrodollar Volume (KBD) | 38,830.14 | 36,652.26 | +1,542.97 (0.0203) | +49.15 (0.0306) | 0.693 / 0.641 | 7.59 (0.0009) |
+| Global Petroyuan Volume (KBD) | 63.62 | 2,705.74 | +918.83 (0.0018) | +80.57 (0.0000) | 0.945 / 0.935 | 124.77 (<0.0001) |
+| Global Petroyuan Share (%) | 0.16% | 6.84% | +2.385 (0.0014) | +0.201 (0.0000) | 0.944 / 0.935 | 121.60 (<0.0001) |
+
+*Note:* Petrodollar's `post` shift is positive even though its post-war mean is lower because the pre-war downward trend pulls the extrapolated baseline below post-war recovery levels. Across the `±5%` sensitivity band (`Low` to `High`), the Petroyuan share jump stays between `+1.962 pp` ($p = 0.004$) and `+3.469 pp` ($p < 0.001$), and its slope change between `+0.191` and `+0.208 pp/month` ($p < 0.001$). Max core `VIF` is `8.184` across all three series.
 
 ---
 
