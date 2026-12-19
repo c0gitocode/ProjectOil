@@ -1,4 +1,4 @@
-"""DGCIS (Hindistan): Rusya'dan ham petrol ithalatı, liman bazlı aylık."""
+"""DGCIS (India): monthly Russian crude oil imports by port."""
 import re
 from typing import List, Optional
 
@@ -11,12 +11,12 @@ from ..logger import get_logger
 log = get_logger(__name__)
 
 DGCIS_URL = "https://ftddp.dgciskol.gov.in/dgcis/principalcommditysearch.html#!/freeuser"
-DGCIS_START = "2021-04-01"   # Portalın serbest erişimde sunduğu ilk ay
+DGCIS_START = "2021-04-01"   # Earliest month publicly available on the portal
 COLUMNS = ["Period", "No", "PC_Code", "Commodity", "Country", "Port", "Unit", "Qty", "Value_INR", "Value_USD"]
 
 
 def target_periods(now: Optional[pd.Timestamp] = None) -> List[str]:
-    """DGCIS_START'tan END_DATE'e (en geç tamamlanmış son ay) kadar 'Mon-YYYY' listesi."""
+    """Generate 'Mon-YYYY' strings from DGCIS_START through END_DATE (capped at the last completed month)."""
     ref = pd.Timestamp.now() if now is None else pd.Timestamp(now)
     last_completed = ref.to_period("M").to_timestamp() - pd.offsets.MonthBegin(1)
     end_cap = pd.Timestamp(END_DATE).to_period("M").to_timestamp()
@@ -27,7 +27,7 @@ def target_periods(now: Optional[pd.Timestamp] = None) -> List[str]:
 
 
 def _append_rows(rows: List[dict]) -> None:
-    """Her ay sonrası diske ekler: tarayıcı çökse bile çekilen aylar kaybolmaz."""
+    """Append each fetched month immediately so progress survives browser crashes."""
     path = FILES["dgcis"]
     path.parent.mkdir(parents=True, exist_ok=True)
     write_header = not path.exists() or path.stat().st_size == 0
@@ -63,7 +63,7 @@ def _wait_select_value(driver, wait, sel_id: str, value: str) -> None:
     try:
         Select(el).select_by_value(value)
     except intercept_exc:
-        # Sayfa altındaki marquee bandı option.click()'i engellerse doğrudan JS + Angular ile seç.
+        # If the bottom marquee banner intercepts option.click(), set via JS and notify Angular.
         driver.execute_script(
             """
             const s = arguments[0], val = arguments[1];
@@ -106,7 +106,7 @@ def _wait_select_index(driver, wait, sel_id: str, index: int = 1) -> None:
     try:
         Select(el).select_by_index(index)
     except intercept_exc:
-        # Sayfa altındaki marquee bandı option.click()'i engellerse doğrudan JS + Angular ile seç.
+        # If the bottom marquee banner intercepts option.click(), set via JS and notify Angular.
         driver.execute_script(
             """
             const s = arguments[0], idx = arguments[1];
@@ -125,7 +125,7 @@ def _wait_select_index(driver, wait, sel_id: str, index: int = 1) -> None:
 
 
 def _consume_alert(driver) -> Optional[str]:
-    """Açık JS uyarısı (alert) varsa metnini alır ve kabul ederek kapatır."""
+    """Read and accept an open JS alert if present."""
     import sys
 
     no_alert_exc = getattr(sys.modules["selenium.common.exceptions"], "NoAlertPresentException", Exception)
@@ -151,7 +151,7 @@ def _read_filter_options(driver, list_id: str) -> Optional[List[str]]:
 
 
 def _clear_filter_list(driver, click, list_id: str) -> None:
-    """Hedef çoklu seçim kutusundaki mevcut ('ALL' vb.) öğeleri temizler."""
+    """Clear pre-populated items (e.g., 'ALL') from the target multi-select box."""
     from selenium.webdriver.common.by import By
 
     driver.execute_script(
@@ -198,7 +198,7 @@ def _ensure_filter_added(
     list_id: str,
     attempts: int = 3,
 ) -> None:
-    """Seçim kutusunu hedef listeye ekler; önceden dolu 'ALL' / alert hatalarını temizleyip tekrarlar."""
+    """Add a filter value to the target list, clearing pre-existing 'ALL' / alert collisions and retrying."""
     import sys
 
     from selenium.webdriver.common.by import By
@@ -215,7 +215,7 @@ def _ensure_filter_added(
             if existing == [value]:
                 return
             if existing:
-                log.info("DGCIS %s içinde önceki değerler temizleniyor: %s", list_id, existing)
+                log.info("DGCIS clearing prior values in %s: %s", list_id, existing)
                 _clear_filter_list(driver, click, list_id)
 
             _wait_select_value(driver, wait, sel_id, value)
@@ -224,7 +224,7 @@ def _ensure_filter_added(
             after = _read_filter_options(driver, list_id)
             if after is None or value in after:
                 return
-            log.warning("DGCIS %s=%s eklendikten sonra %s boş/farklı (%s); yeniden deneniyor.", sel_id, value, list_id, after)
+            log.warning("DGCIS %s empty/unexpected after adding %s=%s (%s); retrying.", list_id, sel_id, value, after)
             _clear_filter_list(driver, click, list_id)
         except alert_exc as exc:
             last_err = exc
@@ -235,10 +235,10 @@ def _ensure_filter_added(
             except Exception:  # noqa: BLE001
                 pass
             if cur == [value]:
-                log.info("DGCIS %s (%s=%s) uyarısı kapatıldı, değer listede mevcut: %s", list_id, sel_id, value, alert_txt)
+                log.info("DGCIS dismissed alert for %s (%s=%s); value already selected: %s", list_id, sel_id, value, alert_txt)
                 return
             log.warning(
-                "DGCIS %s=%s -> %s uyarısı yakalandı (deneme %d/%d, mevcut=%s): %s",
+                "DGCIS caught alert for %s=%s -> %s (attempt %d/%d, current=%s): %s",
                 sel_id,
                 value,
                 list_id,
@@ -330,7 +330,7 @@ def _wait_result_refresh(
     old_sig: Optional[str] = None,
     out_rows: Optional[List[List[str]]] = None,
 ) -> bool:
-    """Önceki ayın DOM tablosunun yenilenmesini bekler; veri satırı varsa True (ve out_rows dolu), boş sonuç onaylandıysa False döner."""
+    """Wait for the previous month's DOM table to refresh; return True if data rows exist, False on confirmed empty."""
     import time
 
     from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
@@ -338,7 +338,7 @@ def _wait_result_refresh(
     from selenium.webdriver.support import expected_conditions as EC
     from selenium.webdriver.support.ui import WebDriverWait
 
-    # 1) Atomik JS destekli yol (gerçek tarayıcı + tam sahte sürücüler): TOCTOU yarışını ve başlık/loading <tr> tuzaklarını önler.
+    # 1) Atomic JS snapshot path: avoids TOCTOU races and header/loading <tr> false positives.
     if hasattr(driver, "execute_script"):
         tracker = {
             "saw_transition": not bool(old_sig),
@@ -380,7 +380,7 @@ def _wait_result_refresh(
                 tracker["saw_transition"] = True
 
             if state == "rows":
-                # Önceki ayın satırları henüz ekrandan temizlenmemişse bekle (12 sn sonrası aynı veri tekrarı kabul edilir).
+                # Wait if prior month's rows are still rendered (accept identical data after 12s).
                 if not tracker["saw_transition"] and old_sig and sig == old_sig and elapsed < 12.0:
                     tracker["stable_sig"] = None
                     tracker["stable_hits"] = 0
@@ -399,7 +399,8 @@ def _wait_result_refresh(
                 return True
 
             if state == "empty":
-                # Ardışık iki ay da boşsa HTML değişmeyebilir; 2.5 sn bekleme + ardışık 2 kararlı kontrol ile geçici 0 flash'ını ele.
+                # Consecutive empty months may leave HTML unchanged; require 2.5s delay + 3 stable reads
+                # to filter out transient 'Total 0' flashes during AJAX transitions.
                 if not tracker["saw_transition"] and elapsed < 2.5:
                     tracker["stable_sig"] = None
                     tracker["stable_hits"] = 0
@@ -425,7 +426,7 @@ def _wait_result_refresh(
             out_rows.extend(tracker["rows"])
         return tracker["has_rows"]
 
-    # 2) execute_script olmayan sade mock sürücüler için geriye dönük yedek yol
+    # 2) Backward-compatible fallback for minimal mock drivers without execute_script
     def _changed(d) -> bool:
         if old_tbody is not None:
             try:
@@ -499,11 +500,11 @@ def update(headless: bool = True) -> None:
     from selenium.webdriver.support import expected_conditions as EC
     from selenium.webdriver.support.ui import WebDriverWait
 
-    log.info("DGCIS (Hindistan) veri çekme başlıyor...")
+    log.info("Starting DGCIS (India) extraction...")
     path = FILES["dgcis"]
     legacy = path.parent / "russia_oil_ports_2018_2026.csv"
     if not path.exists() and legacy.exists():
-        log.info("Eski DGCIS dosyası bulundu, yeni ada taşınıyor: %s", legacy.name)
+        log.info("Found legacy DGCIS file; migrating to new path: %s", legacy.name)
         path.parent.mkdir(parents=True, exist_ok=True)
         pd.read_csv(legacy).reindex(columns=COLUMNS).to_csv(path, index=False)
 
@@ -514,9 +515,9 @@ def update(headless: bool = True) -> None:
     )
     todo = [p for p in target_periods() if p not in done]
     if not todo:
-        log.info("DGCIS: tüm periyotlar mevcut.")
+        log.info("DGCIS: all periods are already up to date.")
         return
-    log.info("DGCIS: %d eksik ay çekilecek.", len(todo))
+    log.info("DGCIS: fetching %d missing months.", len(todo))
 
     options = webdriver.FirefoxOptions()
     if headless:
@@ -579,7 +580,7 @@ def update(headless: bool = True) -> None:
                 if rows:
                     _append_rows(rows)
                 elif not has_rows:
-                    # Onaylı "0 kayıt / veri yok" ayı: 0 ton yazılır ki transform eksik sanıp ayı düşürmesin.
+                    # Confirmed zero-record month: persist 0 tonnes so transform does not treat it as missing.
                     _append_rows(
                         [
                             {
@@ -597,12 +598,12 @@ def update(headless: bool = True) -> None:
                         ]
                     )
                 else:
-                    log.warning("DGCIS %s: tablo göründü ama geçerli satır okunamadı; eksik bırakıldı.", period)
-                log.info("DGCIS %s: %d kayıt", period, len(rows))
+                    log.warning("DGCIS %s: table rendered but no valid rows parsed; left missing.", period)
+                log.info("DGCIS %s: %d records", period, len(rows))
             except UnexpectedAlertPresentException as exc:
                 alert_txt = _consume_alert(driver) or getattr(exc, "alert_text", None) or str(exc)
-                log.warning("DGCIS %s uyarısı nedeniyle atlandı: %s", period, alert_txt)
+                log.warning("DGCIS %s skipped due to alert: %s", period, alert_txt)
             except TimeoutException:
-                log.warning("DGCIS %s zaman aşımı, atlandı.", period)
+                log.warning("DGCIS %s timed out; skipped.", period)
     finally:
         driver.quit()

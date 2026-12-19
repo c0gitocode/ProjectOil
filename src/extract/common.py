@@ -1,4 +1,4 @@
-"""Extract katmanı ortak yardımcıları."""
+"""Shared helpers for the extract layer."""
 import os
 import re
 import tempfile
@@ -11,7 +11,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-# Hem standart 3'lü binlik ('1,234,567') hem Hint gruplaması ('12,34,567')
+# Supports both standard 3-digit grouping ('1,234,567') and Indian grouping ('12,34,567')
 _THOUSANDS_COMMA = re.compile(r"^-?\d{1,3}(,\d{2,3})*,\d{3}$")
 _THOUSANDS_DOT = re.compile(r"^-?\d{1,3}(\.\d{3})+$")
 NumberLocale = Literal["auto", "tr", "en"]
@@ -34,15 +34,16 @@ def create_retry_session(retries: int = 3, backoff_factor: float = 0.5) -> reque
 
 
 def tr_lower(text: Any) -> str:
-    """Türkçe uyumlu küçük harf: 'KASIM' -> 'kasım', 'NİSAN' -> 'nisan'.
+    """Turkish-aware lowercase conversion for parsing official Turkish EPDK reports.
 
-    Python'un str.lower() fonksiyonu 'I' -> 'i' ve 'İ' -> 'i̇' (birleşik nokta) üretir,
-    bu da 'kasım', 'aralık', 'nisan' gibi ay isimlerinin eşleşmemesine yol açıyordu.
+    Standard str.lower() maps 'I' -> 'i' and 'İ' -> 'i\\u0307' (combining dot),
+    which breaks matching against Turkish month names and report headers.
     """
     return str(text).replace("I", "ı").replace("İ", "i").lower()
 
 
 def tr_upper(text: Any) -> str:
+    """Turkish-aware uppercase conversion for parsing official Turkish EPDK reports."""
     return str(text).replace("i", "İ").replace("ı", "I").upper()
 
 
@@ -50,32 +51,60 @@ def clean_header(c: Any) -> str:
     return re.sub(r"\s+", " ", tr_upper(c)).strip()
 
 
-def normalize_epdk_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Eski EPDK sürüm sütunlarını tek bir şemada birleştirir (çift sütun üretmeden)."""
+def _coalesce_legacy_columns(
+    df: pd.DataFrame,
+    legacy_map: dict[str, str],
+    numeric_cols: set[str],
+) -> pd.DataFrame:
     df = df.copy()
-    legacy_map = {
-        "TR_Rusya_Iskontosu_KBD": "TR_Rusya_Ithalat_KBD",
-        "TR_Saf_Petrodolar_KBD": "TR_Rusya_Disi_KBD",
-    }
     for old, new in legacy_map.items():
         if old not in df.columns:
             continue
         if new in df.columns:
-            df[new] = pd.to_numeric(df[new], errors="coerce").combine_first(
-                pd.to_numeric(df[old], errors="coerce")
-            )
+            if new in numeric_cols:
+                df[new] = pd.to_numeric(df[new], errors="coerce").combine_first(
+                    pd.to_numeric(df[old], errors="coerce")
+                )
+            else:
+                df[new] = df[new].combine_first(df[old])
             df = df.drop(columns=[old])
         else:
             df = df.rename(columns={old: new})
     return df
 
 
+def normalize_epdk_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Coalesce legacy Turkish EPDK schemas into the canonical English column names."""
+    legacy_map = {
+        "Tarih": "Date",
+        "TR_Toplam_Ithalat_Ton": "TR_Total_Imports_Tonnes",
+        "TR_Rusya_Ithalat_Ton": "TR_Russia_Imports_Tonnes",
+        "TR_Toplam_Ithalat_KBD": "TR_Total_Imports_KBD",
+        "TR_Rusya_Iskontosu_KBD": "TR_Russia_Imports_KBD",
+        "TR_Rusya_Ithalat_KBD": "TR_Russia_Imports_KBD",
+        "TR_Saf_Petrodolar_KBD": "TR_Non_Russia_KBD",
+        "TR_Rusya_Disi_KBD": "TR_Non_Russia_KBD",
+        "Rusya_Payi_Yuzde": "Russia_Share_Pct",
+    }
+    numeric_cols = set(legacy_map.values()) - {"Date"}
+    return _coalesce_legacy_columns(df, legacy_map, numeric_cols)
+
+
+def normalize_us_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Coalesce legacy Turkish EIA US import column name into canonical US_Imports_KBD."""
+    return _coalesce_legacy_columns(
+        df,
+        {"ABD_Ithalat_KBD": "US_Imports_KBD"},
+        {"US_Imports_KBD"},
+    )
+
+
 def parse_number(val: Any, locale: NumberLocale = "auto") -> float:
-    """Sayıları locale'e uygun float'a çevirir; okunamazsa NaN döner.
+    """Parse localized numeric strings to float; return NaN on empty or invalid values.
 
     * locale='tr': '1.234' -> 1234.0, '1.234.567,89' -> 1234567.89, '12,5' -> 12.5
     * locale='en': '1.234' -> 1.234, '1,234,567.89' -> 1234567.89, '12,34,567' -> 1234567.0
-    * locale='auto': İki ayraç varsa son ayraca bakar; çoklu nokta/virgülü binlik sayar.
+    * locale='auto': When both separators exist, use the last one as decimal; treat repeated dots/commas as thousands.
     """
     if val is None or isinstance(val, bool):
         return float("nan")
@@ -125,7 +154,7 @@ def parse_number(val: Any, locale: NumberLocale = "auto") -> float:
 
 
 def atomic_write_csv(df: pd.DataFrame, path: Path, **kwargs) -> None:
-    """Önce geçici dosyaya yazar, sonra yer değiştirir: yarıda kesilen yazma master dosyayı bozmaz."""
+    """Write to a temporary file and atomically replace target so partial writes never corrupt master CSVs."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")

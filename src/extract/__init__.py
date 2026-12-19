@@ -1,4 +1,4 @@
-"""Veri çekme (extract) katmanı. Her kaynak bağımsız bir modüldür ve `update()` fonksiyonu sunar."""
+"""Extract layer. Each data source is an independent module exposing `update()`."""
 from . import dgcis, eia, epdk, gacc, jodi
 
 SOURCES = {

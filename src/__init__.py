@@ -1,1 +1,1 @@
-"""ProjectOil: Küresel ham petrol ithalatı ve ödeme para birimi (Petrodolar vs Petroyuan) ETL + ekonometri paketi."""
+"""ProjectOil: Global crude oil imports and settlement currency (Petrodollar vs. Petroyuan) ETL and Econometrics 1 suite."""

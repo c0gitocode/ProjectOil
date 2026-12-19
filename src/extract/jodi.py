@@ -1,4 +1,4 @@
-"""JODI-Oil World Database: ülke bazlı aylık ham petrol ithalatı (KBD)."""
+"""JODI-Oil World Database: country-level monthly crude oil imports (KBD)."""
 import io
 
 import pandas as pd
@@ -12,19 +12,19 @@ log = get_logger(__name__)
 
 JODI_PAGE = "https://www.jodidata.org/oil/database/data-downloads.aspx"
 
-# CN sadece GACC toplamlarını doğrulamak için tutulur, global toplamda kullanılmaz.
+# CN is retained solely for cross-validating GACC totals and excluded from global sums.
 TARGET_ISO = {
     "JP", "KR", "TW", "CA", "AU", "NZ", "MX", "GB", "DE", "FR", "IT", "ES",
     "GR", "NO", "IN", "AT", "BE", "BG", "CH", "CZ", "HU", "IE", "NL", "PL", "RO", "SE", "CN",
 }
 
-# Önceki sürümde contains('CRUDE') + contains('KB') filtresi CRUDEOIL/TOTCRUDE/OTHERCRUDE
-# ürünlerini ve KBD/KBBL birimlerini birlikte topluyordu (çoklu sayım). Artık tam eşleşme kullanılıyor.
+# Exact product/flow/unit matching prevents double-counting CRUDEOIL/TOTCRUDE/OTHERCRUDE
+# or mixing KBD and KBBL units.
 PRODUCT = "CRUDEOIL"
 FLOW = "TOTIMPSB"
 UNIT = "KBD"
 
-# JODI son aylarda revizyon yapar: son N yıl her çalıştırmada yeniden indirilir.
+# JODI revises recent months; re-download the latest N years on each run.
 REFRESH_YEARS = 2
 
 COLUMN_MAP = {
@@ -39,10 +39,10 @@ REQUIRED_COLUMNS = {"TIME_PERIOD", "REF_AREA", "ENERGY_PRODUCT", "FLOW_BREAKDOWN
 
 
 def filter_crude_imports(df: pd.DataFrame) -> pd.DataFrame:
-    """Ham JODI CSV'sinden hedef ülkelerin ham petrol ithalatını (KBD) uzun formatta döndürür."""
+    """Filter raw JODI CSV rows for target-country crude oil imports (KBD) in long format."""
     df = df.rename(columns=lambda c: str(c).upper().strip()).rename(columns=COLUMN_MAP)
     if missing := REQUIRED_COLUMNS - set(df.columns):
-        raise ValueError(f"JODI CSV eksik sütunlar içeriyor: {sorted(missing)}")
+        raise ValueError(f"JODI CSV is missing required columns: {sorted(missing)}")
 
     for col in ("ENERGY_PRODUCT", "FLOW_BREAKDOWN", "UNIT_MEASURE", "REF_AREA"):
         df[col] = df[col].astype(str).str.upper().str.strip()
@@ -56,13 +56,13 @@ def filter_crude_imports(df: pd.DataFrame) -> pd.DataFrame:
     out = df.loc[mask, ["TIME_PERIOD", "REF_AREA", "OBS_VALUE"]].copy()
     if out.empty:
         log.warning(
-            "JODI filtresi boş döndü. Mevcut değerler -> ürün: %s | akış: %s | birim: %s",
+            "JODI filter returned empty. Available values -> product: %s | flow: %s | unit: %s",
             sorted(df["ENERGY_PRODUCT"].unique())[:10],
             sorted(df["FLOW_BREAKDOWN"].unique())[:10],
             sorted(df["UNIT_MEASURE"].unique()),
         )
     out["TIME_PERIOD"] = pd.to_datetime(out["TIME_PERIOD"], errors="coerce").dt.to_period("M").dt.to_timestamp()
-    out["OBS_VALUE"] = pd.to_numeric(out["OBS_VALUE"], errors="coerce")  # boş/gizli -> NaN (0 değil!)
+    out["OBS_VALUE"] = pd.to_numeric(out["OBS_VALUE"], errors="coerce")  # blank/confidential -> NaN (never 0)
     return out.dropna(subset=["TIME_PERIOD"])
 
 
@@ -82,7 +82,7 @@ def _find_year_links(html: str, start_year: int, end_year: int) -> dict:
 
 def update() -> None:
     master = FILES["jodi"]
-    log.info("JODI veri çekme başlıyor...")
+    log.info("Starting JODI extraction...")
 
     df_old = pd.read_csv(master, index_col=0, parse_dates=True) if master.exists() else pd.DataFrame()
     existing_years = set(df_old.index.year) if not df_old.empty else set()
@@ -93,14 +93,14 @@ def update() -> None:
     res.raise_for_status()
     links = _find_year_links(res.text, pd.Timestamp(START_DATE).year, current_year)
     if not links:
-        raise RuntimeError("JODI sayfasında yıl bazlı CSV linki bulunamadı (site yapısı değişmiş olabilir).")
+        raise RuntimeError("No annual CSV links found on JODI page (site layout may have changed).")
 
     frames = []
     refreshed_years = set()
     for year in sorted(links):
         if year in existing_years and year < current_year - REFRESH_YEARS + 1:
             continue
-        log.info("JODI %s indiriliyor...", year)
+        log.info("Downloading JODI %s...", year)
         r = session.get(links[year], timeout=120)
         r.raise_for_status()
         parsed = filter_crude_imports(pd.read_csv(io.BytesIO(r.content), low_memory=False))
@@ -108,18 +108,18 @@ def update() -> None:
         refreshed_years.add(year)
 
     if not frames:
-        log.info("JODI: yeni veri yok, master güncel.")
+        log.info("JODI: no new data; master CSV is up to date.")
         return
 
     all_long = pd.concat(frames, ignore_index=True)
     if all_long.empty:
-        log.warning("JODI: indirilen dosyalarda eşleşen kayıt bulunamadı.")
+        log.warning("JODI: no matching records found in downloaded files.")
         return
 
     df_new = all_long.pivot_table(
         index="TIME_PERIOD", columns="REF_AREA", values="OBS_VALUE", aggfunc="mean", dropna=False
     )
-    # Yenilenen yılları temiz biçimde değiştir: revizyonda gizlenen hücre eski değerden kalmasın (ffill YOK).
+    # Replace refreshed years cleanly so revised-to-confidential cells never retain stale values (no ffill).
     if not df_old.empty:
         df_kept = df_old.loc[~df_old.index.year.isin(refreshed_years)]
         df_final = pd.concat([df_kept, df_new], axis=0)
@@ -131,4 +131,4 @@ def update() -> None:
     df_final = df_final.sort_index()
     df_final.index.name = "TIME_PERIOD"
     atomic_write_csv(df_final, master)
-    log.info("JODI master güncellendi: %s (%d ay, %d ülke)", master.name, len(df_final), df_final.shape[1])
+    log.info("JODI master updated: %s (%d months, %d countries)", master.name, len(df_final), df_final.shape[1])

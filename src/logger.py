@@ -1,3 +1,4 @@
+"""Centralized logging configuration writing to stdout and outputs/pipeline.log."""
 import logging
 
 from .config import OUTPUTS_DIR

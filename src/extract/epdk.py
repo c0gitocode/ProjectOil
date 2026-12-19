@@ -1,4 +1,4 @@
-"""EPDK Petrol Piyasası Aylık Sektör Raporları: Türkiye ham petrol ithalatı (Rusya kırılımlı)."""
+"""EPDK Monthly Oil Market Sector Reports: Turkiye crude oil imports (with Russia breakdown)."""
 import io
 import re
 import shutil
@@ -22,6 +22,9 @@ from .common import atomic_write_csv, clean_header, normalize_epdk_columns, pars
 log = get_logger(__name__)
 
 EPDK_PAGE = "https://www.epdk.gov.tr/Detay/Icerik/3-0-104/petrolaylik-sektor-raporu"
+
+# Turkish string literals and regexes below match official Turkish-language EPDK web pages
+# and monthly PDF/DOCX/XLSX sector reports; do not translate them.
 MONTHS_TR = {
     "ocak": 1, "şubat": 2, "mart": 3, "nisan": 4, "mayıs": 5, "haziran": 6,
     "temmuz": 7, "ağustos": 8, "eylül": 9, "ekim": 10, "kasım": 11, "aralık": 12,
@@ -38,7 +41,7 @@ _MAX_ZIP_MEMBER_BYTES = 50 * 1024 * 1024
 
 
 def detect_report_month(text: str) -> Optional[Tuple[int, int]]:
-    """Link metninden (yıl, ay) çıkarır. Aralık/çoklu ay metinlerinde None döner."""
+    """Extract (year, month) from a report link title. Returns None for multi-month ranges."""
     t = tr_lower(text)
     if _MONTH_RANGE_RE.search(t):
         return None
@@ -46,7 +49,7 @@ def detect_report_month(text: str) -> Optional[Tuple[int, int]]:
     years = set(_YEAR_RE.findall(t))
     if len(months) == 1 and len(years) == 1:
         return int(years.pop()), MONTHS_TR[months.pop()]
-    # Başlık "2024 Yılı Kasım Ayı Raporu (Revize: Ocak 2025)" gibiyse ve çoklu dönem değilse ana tarihi al.
+    # For titles like "2024 Yılı Kasım Ayı Raporu (Revize: Ocak 2025)", extract the primary report date.
     if len(t) < 250 and len(months) <= 2 and len(years) <= 2:
         m = _PRIMARY_YM_RE.search(t)
         if m:
@@ -60,7 +63,7 @@ def detect_report_month(text: str) -> Optional[Tuple[int, int]]:
 
 
 def parse_import_table(table: List[List[Optional[str]]]) -> Optional[Tuple[float, float]]:
-    """'Ülke / Ham Petrol' tablosundan (toplam_ton, rusya_ton) döndürür."""
+    """Extract (total_tonnes, russia_tonnes) from the Turkish Country / Crude Oil import table."""
     df = pd.DataFrame(table).fillna("").astype(str).map(clean_header)
     header_mask = df.apply(lambda r: r.str.contains("LKE").any() and r.str.contains("HAM PETROL").any(), axis=1)
     if not header_mask.any():
@@ -79,7 +82,7 @@ def parse_import_table(table: List[List[Optional[str]]]) -> Optional[Tuple[float
     is_total = country.str.contains("TOPLAM")
 
     russia = values[country.str.contains("RUSYA")].sum(min_count=1)
-    # Birden fazla TOPLAM satırı olabilir (ara toplam + genel toplam): toplamak çift sayar, en büyüğü alınır.
+    # Multiple TOTAL rows may exist (subtotal + grand total); take max to avoid double-counting.
     total = values[is_total].max() if is_total.any() else values[~is_total].sum(min_count=1)
     if pd.isna(total) or total <= 0:
         return None
@@ -102,7 +105,7 @@ def parse_pdf(path: Path) -> Optional[Tuple[float, float]]:
 
 
 def _extract_docx_tables_xml(path: Path) -> List[List[List[str]]]:
-    """python-docx olmadan standart kütüphane (zipfile + ElementTree) ile DOCX tablolarını okur."""
+    """Read DOCX tables via stdlib (zipfile + ElementTree) as a fallback when python-docx is unavailable."""
     try:
         with zipfile.ZipFile(path) as zf:
             xml_bytes = zf.read("word/document.xml")
@@ -142,7 +145,7 @@ def _extract_docx_tables_xml(path: Path) -> List[List[List[str]]]:
                     if vm is not None:
                         vmerge = vm.attrib.get(f"{{{_OOXML_W}}}val", "continue")
                 txt = _cell_text(tc)
-                # Çok satırlı başlık bloklarında (ilk 5 satır) dikey birleşmiş hücre başlığını alt satıra taşı.
+                # Propagate vertically merged header cells downward in multi-row headers (first 5 rows).
                 if (
                     len(grid_rows) < 5
                     and vmerge is not None
@@ -176,7 +179,7 @@ def _iter_docx_tables_lib(container) -> List[List[List[str]]]:
 
 
 def parse_docx(path: Path) -> Optional[Tuple[float, float]]:
-    """EPDK Word (.docx) raporundan 'Ülke / Ham Petrol' tablosunu okur (std-lib XML fallback dahil)."""
+    """Read the crude oil import table from an EPDK Word (.docx) report (with stdlib XML fallback)."""
     candidate_tables: List[List[List[str]]] = []
     try:
         import docx  # type: ignore[import-not-found]
@@ -186,7 +189,7 @@ def parse_docx(path: Path) -> Optional[Tuple[float, float]]:
     except ImportError:
         pass
     except Exception as exc:  # noqa: BLE001
-        log.debug("python-docx %s okuyamadı, XML fallback deneniyor: %s", path.name, exc)
+        log.debug("python-docx failed on %s; trying XML fallback: %s", path.name, exc)
 
     for table in candidate_tables:
         flat = " ".join(clean_header(c) for row in table for c in row if c)
@@ -196,7 +199,7 @@ def parse_docx(path: Path) -> Optional[Tuple[float, float]]:
         if parsed:
             return parsed
 
-    # python-docx yüklü değilse veya SDT/revizyon etiketli tabloysa ham OOXML'e düş.
+    # Fall back to raw OOXML if python-docx is missing or tables use SDT/revision tags.
     for table in _extract_docx_tables_xml(path):
         flat = " ".join(clean_header(c) for row in table for c in row if c)
         if "HAM PETROL" not in flat:
@@ -366,7 +369,7 @@ def _response_diagnostic(res, data: bytes, dtype: str) -> str:
     ct = _safe_header(hdrs, "Content-Type") or "?"
     cd = _safe_header(hdrs, "Content-Disposition") or "-"
     head_hex = data[:12].hex() if data else "-"
-    return f"tür={dtype}, status={status}, ct={ct}, cd={cd}, len={len(data)}, head={head_hex}"
+    return f"type={dtype}, status={status}, ct={ct}, cd={cd}, len={len(data)}, head={head_hex}"
 
 
 def _process_report(
@@ -435,8 +438,8 @@ def _process_report(
                     else:
                         diag = _response_diagnostic(res, data, dtype)
                         last_err = ValueError(
-                            f"EPDK {year}-{month:02d} indirilen yanıt geçerli PDF değil "
-                            f"(eski .{dtype} dosyası için LibreOffice 'soffice' gerekli; {diag})."
+                            f"EPDK {year}-{month:02d} downloaded response is not a valid PDF "
+                            f"(LibreOffice 'soffice' is required for legacy .{dtype} files; {diag})."
                         )
                         continue
                 elif dtype in ("pdf", "docx", "xlsx"):
@@ -445,7 +448,7 @@ def _process_report(
                 else:
                     diag = _response_diagnostic(res, data, dtype)
                     last_err = ValueError(
-                        f"EPDK {year}-{month:02d} indirilen yanıt geçerli PDF değil ({diag})."
+                        f"EPDK {year}-{month:02d} downloaded response is not a valid PDF ({diag})."
                     )
                     continue
 
@@ -460,20 +463,20 @@ def _process_report(
         if parsed is None:
             if not saw_valid_doc and last_err is not None:
                 raise last_err
-            log.warning("EPDK %d-%02d: rapor içinde ithalat tablosu bulunamadı (%s)", year, month, last_name)
+            log.warning("EPDK %d-%02d: import table not found inside report (%s)", year, month, last_name)
             return None
 
     total_t, russia_t = parsed
     total_kbd = tonnes_to_kbd_scalar(total_t, year, month)
     russia_kbd = tonnes_to_kbd_scalar(russia_t, year, month)
     return {
-        "Tarih": f"{year}-{month:02d}-01",
-        "TR_Toplam_Ithalat_Ton": total_t,
-        "TR_Rusya_Ithalat_Ton": russia_t,
-        "TR_Toplam_Ithalat_KBD": round(total_kbd, 3),
-        "TR_Rusya_Ithalat_KBD": round(russia_kbd, 3),
-        "TR_Rusya_Disi_KBD": round(max(0.0, total_kbd - russia_kbd), 3),
-        "Rusya_Payi_Yuzde": round(russia_kbd / total_kbd * 100, 2),
+        "Date": f"{year}-{month:02d}-01",
+        "TR_Total_Imports_Tonnes": total_t,
+        "TR_Russia_Imports_Tonnes": russia_t,
+        "TR_Total_Imports_KBD": round(total_kbd, 3),
+        "TR_Russia_Imports_KBD": round(russia_kbd, 3),
+        "TR_Non_Russia_KBD": round(max(0.0, total_kbd - russia_kbd), 3),
+        "Russia_Share_Pct": round(russia_kbd / total_kbd * 100, 2),
     }
 
 
@@ -496,7 +499,7 @@ def _link_meta_text(a) -> str:
 
 
 def _row_non_sibling_anchor_text(container, anchor) -> str:
-    """Kapsayıcıdaki diğer kardeş <a> linklerinin metnini dışlayarak metin toplar."""
+    """Collect text inside container excluding text belonging to sibling <a> links."""
     parts: List[str] = []
     for node in container.descendants:
         if not isinstance(node, NavigableString) or isinstance(node, Comment):
@@ -524,7 +527,7 @@ def _link_candidates(a) -> List[str]:
     _add(a.get_text(" ", strip=True))
     _add(a.get("title"))
 
-    # Aynı satır/paragraf içinde <br> ile ayrılmış linklerde önceki metni yakala (başka <a> görünce dur).
+    # Capture preceding text for <br>-separated links within the same row/paragraph (stop at another <a>).
     sib_chunks: List[str] = []
     for sib in a.previous_siblings:
         name = getattr(sib, "name", None)
@@ -559,7 +562,7 @@ def _collect_report_links(html: str, start_year: int) -> Tuple[Dict[Tuple[int, i
     ranked: Dict[Tuple[int, int], List[Tuple[int, int, str]]] = {}
     stats: Dict[str, object] = {
         "doc_links": 0,
-        "skipped_il_bazinda": 0,
+        "skipped_provincial": 0,
         "skipped_non_pdf": 0,
         "skipped_no_date": 0,
         "skipped_old": 0,
@@ -587,7 +590,7 @@ def _collect_report_links(html: str, start_year: int) -> Tuple[Dict[Tuple[int, i
         context_text = matched_text or (candidates[-1] if candidates else "")
         low = tr_lower(context_text)
         own_low = tr_lower(" ".join(p for p in (a.get_text(" ", strip=True), a.get("title") or "") if p))
-        # Sadece tek satırlı kapsayıcılarda ("tr", "li", "p") kardeş <a> linkleri dışındaki metne bak.
+        # Inspect text outside sibling <a> links in single-row containers ("tr", "li", "p").
         row_only = a.find_parent(["tr", "li", "p"])
         excl_text = tr_lower(_row_non_sibling_anchor_text(row_only, a)) if row_only is not None else low
         if (
@@ -596,7 +599,7 @@ def _collect_report_links(html: str, start_year: int) -> Tuple[Dict[Tuple[int, i
             or "il bazında" in excl_text
             or "bayi" in excl_text
         ):
-            stats["skipped_il_bazinda"] = int(stats["skipped_il_bazinda"]) + 1
+            stats["skipped_provincial"] = int(stats["skipped_provincial"]) + 1
             continue
 
         meta = _link_meta_text(a)
@@ -611,7 +614,7 @@ def _collect_report_links(html: str, start_year: int) -> Tuple[Dict[Tuple[int, i
 
         if ym is None:
             stats["skipped_no_date"] = int(stats["skipped_no_date"]) + 1
-            log.debug("EPDK link atlandı (ay/yıl belirsiz): %s", context_text[:80])
+            log.debug("EPDK link skipped (ambiguous month/year): %s", context_text[:80])
             if len(stats["samples"]) < 5:  # type: ignore[arg-type]
                 stats["samples"].append(f"no_date: {context_text[:70]} [{href[:40]}]")  # type: ignore[attr-defined]
             continue
@@ -621,8 +624,8 @@ def _collect_report_links(html: str, start_year: int) -> Tuple[Dict[Tuple[int, i
             continue
 
         has_pdf_hint = "pdf" in meta or href_low.endswith(".pdf") or ("pdf" in tr_lower(" ".join(candidates)))
-        # Öncelik: 0=PDF, 1=Word/Rapor, 2=diğer tarihli DownloadDocument linkleri.
-        # Gerçek biçim (PDF / DOCX / XLSX / ZIP) _process_report içinde dosya imzasıyla doğrulanır.
+        # Priority: 0=PDF, 1=Word/Report, 2=other dated DownloadDocument links.
+        # Actual format (PDF / DOCX / XLSX / ZIP) is verified by magic bytes in _process_report.
         priority = 0 if has_pdf_hint else (1 if (has_word_hint or "rapor" in low) else 2)
         url = "https://www.epdk.gov.tr" + href if href.startswith("/") else href
         ranked.setdefault(ym, []).append((priority, idx, url))
@@ -646,17 +649,17 @@ def find_report_links(html: str, start_year: int) -> Dict[Tuple[int, int], str]:
 def update(max_workers: int = 2) -> None:
     from curl_cffi import requests as c_requests
 
-    log.info("EPDK veri çekme başlıyor...")
+    log.info("Starting EPDK extraction...")
     master = FILES["epdk"]
     if master.exists():
         df_old = normalize_epdk_columns(pd.read_csv(master))
     else:
-        df_old = pd.DataFrame(columns=["Tarih", "TR_Toplam_Ithalat_KBD"])
+        df_old = pd.DataFrame(columns=["Date", "TR_Total_Imports_KBD"])
 
     valid_done = (
-        df_old.dropna(subset=["Tarih", "TR_Toplam_Ithalat_KBD"])["Tarih"].astype(str)
-        if "TR_Toplam_Ithalat_KBD" in df_old.columns
-        else df_old["Tarih"].dropna().astype(str)
+        df_old.dropna(subset=["Date", "TR_Total_Imports_KBD"])["Date"].astype(str)
+        if "TR_Total_Imports_KBD" in df_old.columns
+        else df_old["Date"].dropna().astype(str)
     )
     done = set(valid_done)
 
@@ -668,14 +671,14 @@ def update(max_workers: int = 2) -> None:
     links, link_stats = _collect_report_links(res.text, start_year)
     candidates_by_ym: Dict[Tuple[int, int], List[str]] = link_stats["candidates_by_ym"]  # type: ignore[assignment]
     todo = {ym: candidates_by_ym.get(ym, [l]) for ym, l in links.items() if f"{ym[0]}-{ym[1]:02d}-01" not in done}
-    log.info("EPDK: %d rapor linki bulundu, %d yeni.", len(links), len(todo))
+    log.info("EPDK: found %d report links, %d new.", len(links), len(todo))
     if len(links) < 24 and pd.Timestamp.now().year - start_year >= 2:
         log.warning(
-            "EPDK beklenenden az rapor linki (%d); istatistikler -> toplam_doc=%s, il_bazinda=%s, "
-            "excel=%s, tarih_yok=%s, eski=%s | örnek=%s",
+            "EPDK found fewer report links than expected (%d); stats -> doc_links=%s, provincial=%s, "
+            "excel=%s, no_date=%s, old=%s | samples=%s",
             len(links),
             link_stats["doc_links"],
-            link_stats["skipped_il_bazinda"],
+            link_stats["skipped_provincial"],
             link_stats["skipped_non_pdf"],
             link_stats["skipped_no_date"],
             link_stats["skipped_old"],
@@ -692,14 +695,14 @@ def update(max_workers: int = 2) -> None:
             try:
                 r = f.result()
                 rows.append(r) if r else failed.append(f"{y}-{m:02d}")
-            except Exception as e:  # noqa: BLE001 - tek rapor hatası tüm akışı durdurmamalı
+            except Exception as e:  # noqa: BLE001 - single report failure must not stop the batch
                 failed.append(f"{y}-{m:02d}")
-                log.error("EPDK %d-%02d işlenemedi: %s", y, m, e)
+                log.error("EPDK %d-%02d failed: %s", y, m, e)
 
     if failed:
-        log.warning("EPDK başarısız aylar: %s", ", ".join(sorted(failed)))
+        log.warning("EPDK failed months: %s", ", ".join(sorted(failed)))
     if rows:
         combined = pd.concat([df_old, pd.DataFrame(rows)], ignore_index=True)
-        combined = combined.drop_duplicates(subset=["Tarih"], keep="last").sort_values("Tarih")
+        combined = combined.drop_duplicates(subset=["Date"], keep="last").sort_values("Date")
         atomic_write_csv(combined, master, index=False)
-        log.info("EPDK güncellendi: %d yeni ay.", len(rows))
+        log.info("EPDK updated: %d new months.", len(rows))

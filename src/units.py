@@ -1,4 +1,4 @@
-"""Birim dönüşümleri. 7.33 katsayısı sadece burada kullanılır."""
+"""Unit conversions. The 7.33 bbl/tonne factor is used exclusively here."""
 from typing import Iterable, Union
 
 import numpy as np
@@ -18,17 +18,17 @@ def _as_float(values: ArrayLike) -> np.ndarray:
 
 
 def tonnes_to_kbd(tonnes: ArrayLike, dates) -> np.ndarray:
-    """Aylık metrik ton -> bin varil/gün (KBD)."""
+    """Convert monthly metric tonnes to thousand barrels per day (KBD)."""
     return _as_float(tonnes) * BBL_PER_TONNE / 1000.0 / days_in_month(dates)
 
 
 def kg_to_kbd(kg: ArrayLike, dates) -> np.ndarray:
-    """Aylık kilogram -> KBD (GACC miktar birimi kg'dır)."""
+    """Convert monthly kilograms to KBD (GACC reports quantities in kg)."""
     return tonnes_to_kbd(_as_float(kg) / 1000.0, dates)
 
 
 def kbbl_to_kbd(kbbl: ArrayLike, dates) -> np.ndarray:
-    """Aylık bin varil -> KBD."""
+    """Convert monthly thousand barrels to KBD."""
     return _as_float(kbbl) / days_in_month(dates)
 
 

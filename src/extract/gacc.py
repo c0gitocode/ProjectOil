@@ -1,13 +1,13 @@
-"""GACC (Çin Gümrüğü): HS 27090000 ham petrol ithalatı, ülke kırılımlı aylık.
+"""GACC (China Customs): monthly HS 27090000 crude oil imports by trading partner.
 
-ÖNEMLİ: GACC sorgu sonucunu bir doğrulama (slider captcha) arkasında sunar. Bu modül captcha'yı
-otomatik çözmez; görünür bir Firefox penceresi açar, formu doldurur ve doğrulamayı sizin
-tamamlamanızı bekler. Doğrulama geçildiği anda indirme ve dosya adlandırma otomatik devam eder.
-Geçmiş yıllar bir kez indirildikten sonra tekrar istenmez, yani pratikte yılda/ayda bir
-kaç saniyelik bir etkileşim gerekir.
+IMPORTANT: GACC places query results behind a human verification gate (slider captcha).
+This module never solves captchas automatically; it opens a visible Firefox window,
+fills the query form, and waits for the user to complete verification. Once verified,
+download and renaming continue automatically. Completed years are cached on disk and
+not requested again.
 
-Alternatif (tamamen manuel): GACC'den indirdiğiniz CSV'leri data/raw/china/{YIL}_china.csv
-adıyla koyun; transform katmanı bu klasörü doğrudan okur.
+Manual alternative: place downloaded CSV files at data/raw/china/{YEAR}_china.csv;
+the transform layer reads this directory directly.
 """
 import time
 from pathlib import Path
@@ -39,10 +39,10 @@ X_BACK = "//*[contains(text(), 'Back')] | //a[contains(., 'Back')]"
 
 
 # ---------------------------------------------------------
-# Dosya kontrolleri
+# File checks
 # ---------------------------------------------------------
 def months_in_file(path: Path) -> Set[int]:
-    """CSV'deki farklı ayları döndürür (satır sayısı değil: ülke kırılımı yüzünden yanıltıcıydı)."""
+    """Return distinct calendar months inside a GACC CSV (row counts are misleading due to partner rows)."""
     for enc in ("utf-8", "utf-8-sig", "gbk", "utf-16", "latin1"):
         try:
             df = pd.read_csv(path, encoding=enc, on_bad_lines="skip")
@@ -84,7 +84,7 @@ def missing_years(
             continue
         f = CHINA_RAW_DIR / f"{y}_china.csv"
         end_cap_m = end_ts.month if y == end_ts.year else 12
-        # GACC yayın gecikmesi (~1-2 ay) yalnızca içinde bulunulan takvim yılında uygulanır
+        # GACC publication lag (~1-2 months) applies only to the current calendar year
         avail_m = max(0, ref_now.month - 2) if y == ref_now.year else 12
         expected = min(end_cap_m, avail_m)
         if expected == 0:
@@ -114,7 +114,7 @@ def _wait_new_download(before: Set[Path], timeout: int) -> Optional[Path]:
 
 
 # ---------------------------------------------------------
-# Selenium yardımcıları
+# Selenium helpers
 # ---------------------------------------------------------
 def _first_displayed(driver, xpath: str):
     from selenium.common.exceptions import StaleElementReferenceException
@@ -130,7 +130,7 @@ def _first_displayed(driver, xpath: str):
 
 
 def _find_in_frames(driver, xpath: str):
-    """Elemanı ana DOM'da, 1. ve 2. seviye iframe'lerde arar; bulunca o frame'de kalır."""
+    """Search main DOM, level-1, and level-2 iframes for an element, staying in the matching frame."""
     from selenium.common.exceptions import NoSuchFrameException, StaleElementReferenceException
     from selenium.webdriver.common.by import By
 
@@ -177,9 +177,9 @@ def _wait_for(driver, xpath: str, timeout: float, poll: float = 1.0):
 
 
 def wait_for_human_verification(driver, timeout: int = HUMAN_TIMEOUT_S) -> bool:
-    """Kullanıcı tarayıcıda doğrulamayı tamamlayana (sonuç sayfası açılana) kadar bekler."""
-    log.warning(">>> Tarayıcı penceresinde GACC doğrulamasını tamamlayın (en fazla %d sn bekleniyor) <<<", timeout)
-    print("\a", end="", flush=True)  # terminal zili
+    """Wait until the user completes verification in the browser and results load."""
+    log.warning(">>> Please complete GACC verification in the browser window (waiting up to %ds) <<<", timeout)
+    print("\a", end="", flush=True)  # terminal bell
     return _wait_for(driver, X_DOWNLOAD, timeout, poll=2.0) is not None
 
 
@@ -187,7 +187,7 @@ def _setup_driver():
     from selenium import webdriver
     from selenium.webdriver.firefox.options import Options
 
-    options = Options()  # Görünür pencere: doğrulama kullanıcı tarafından yapılır
+    options = Options()  # Visible browser window so the user can complete verification
     options.set_preference("browser.download.folderList", 2)
     options.set_preference("browser.download.dir", str(CHINA_RAW_DIR))
     options.set_preference("browser.download.manager.showWhenStarting", False)
@@ -217,7 +217,7 @@ def _js_select(driver, select_el, target: str) -> None:
 
 
 def _fill_static_form(driver) -> None:
-    """Para birimi, aylık kırılım, HS kodu ve partner seçimlerini yapar (yıl döngüsünden bağımsız)."""
+    """Configure currency, monthly breakdown, HS code, and partner dimensions (independent of year loop)."""
     from selenium.webdriver.common.by import By
     from selenium.webdriver.support.ui import Select
 
@@ -228,7 +228,7 @@ def _fill_static_form(driver) -> None:
 
     usd = _wait_for(driver, "//input[@type='radio' and @value='usd']", 40)
     if usd is None:
-        raise RuntimeError("GACC formu yüklenemedi (USD seçeneği bulunamadı).")
+        raise RuntimeError("GACC form failed to load (USD option not found).")
     driver.execute_script("arguments[0].click();", usd)
 
     try:
@@ -240,7 +240,7 @@ def _fill_static_form(driver) -> None:
         if not chk.is_selected():
             driver.execute_script("arguments[0].click();", chk)
     except Exception as e:  # noqa: BLE001
-        log.warning("GACC 'By month' seçilemedi: %s", e)
+        log.warning("GACC failed to select 'By month': %s", e)
 
     for idx, (value, keyword) in enumerate((("1", "commodity"), ("2", "partner"))):
         selects = driver.find_elements(By.XPATH, "//*[contains(text(),'Select:')]/following::select")
@@ -258,7 +258,7 @@ def _fill_static_form(driver) -> None:
         time.sleep(0.8)
 
         if idx == 0:
-            # GACC HS kodu input'u başlangıçta disabled/readonly olabilir: JS ile etkinleştirip yaz.
+            # GACC HS code input starts disabled/readonly: enable and populate via JS.
             inputs = driver.find_elements(By.XPATH, "//*[contains(text(),'Select:')]/following::input[@type='text']")
             if inputs:
                 driver.execute_script(
@@ -282,7 +282,7 @@ def _set_period(driver, year: int, start_month: int, end_month: int) -> None:
     xp = "//*[contains(text(),'Period')]/following::select"
     sels = driver.find_elements(By.XPATH, xp)
     if len(sels) < 3:
-        raise RuntimeError("GACC dönem seçicileri bulunamadı.")
+        raise RuntimeError("GACC period dropdowns not found.")
     try:
         Select(sels[0]).select_by_visible_text(str(year))
     except Exception:  # noqa: BLE001
@@ -297,15 +297,15 @@ def _set_period(driver, year: int, start_month: int, end_month: int) -> None:
 
 
 # ---------------------------------------------------------
-# Ana akış
+# Main entry point
 # ---------------------------------------------------------
 def update(years: Optional[List[int]] = None) -> None:
     CHINA_RAW_DIR.mkdir(parents=True, exist_ok=True)
     todo = missing_years(years)
     if not todo:
-        log.info("GACC: tüm yıllar eksiksiz, tarayıcı açılmayacak.")
+        log.info("GACC: all years complete; browser will not open.")
         return
-    log.info("GACC: eksik yıllar %s. Görünür tarayıcı açılıyor...", todo)
+    log.info("GACC: missing years %s. Opening visible browser...", todo)
 
     now = pd.Timestamp.now()
     end_ts = pd.Timestamp(END_DATE)
@@ -318,7 +318,7 @@ def update(years: Optional[List[int]] = None) -> None:
             end_cap_m = end_ts.month if year == end_ts.year else 12
             avail_m = max(1, now.month - 1) if year == now.year else 12
             end_month = min(end_cap_m, avail_m)
-            log.info("GACC %d (1-%d) sorgulanıyor (%d/%d)", year, end_month, i + 1, len(todo))
+            log.info("GACC querying %d (1-%d) (%d/%d)", year, end_month, i + 1, len(todo))
             _wait_for(driver, "//*[contains(text(),'Period')]", 20)
             if i > 0:
                 from selenium.webdriver.common.by import By
@@ -330,7 +330,7 @@ def update(years: Optional[List[int]] = None) -> None:
 
             enquiry = _wait_for(driver, X_ENQUIRY, 30)
             if enquiry is None:
-                log.error("GACC Enquiry butonu bulunamadı, %d atlandı.", year)
+                log.error("GACC Enquiry button not found; skipping %d.", year)
                 continue
             driver.execute_script("arguments[0].click();", enquiry)
             confirm = _wait_for(driver, X_CONFIRM, 10)
@@ -338,12 +338,12 @@ def update(years: Optional[List[int]] = None) -> None:
                 driver.execute_script("arguments[0].click();", confirm)
 
             if not wait_for_human_verification(driver):
-                log.error("GACC %d: doğrulama süresi doldu, atlandı.", year)
+                log.error("GACC %d: verification timed out; skipped.", year)
                 continue
 
             dl_btn = _find_in_frames(driver, X_DOWNLOAD)
             if dl_btn is None:
-                log.error("GACC %d: Download butonu bulunamadı, atlandı.", year)
+                log.error("GACC %d: Download button not found; skipped.", year)
                 continue
 
             before = set(CHINA_RAW_DIR.iterdir())
@@ -354,25 +354,25 @@ def update(years: Optional[List[int]] = None) -> None:
 
             downloaded = _wait_new_download(before, DOWNLOAD_TIMEOUT_S)
             if downloaded is None:
-                log.error("GACC %d: indirme tamamlanmadı.", year)
+                log.error("GACC %d: download did not complete.", year)
             else:
                 parsed_months = months_in_file(downloaded)
                 target = CHINA_RAW_DIR / f"{year}_china.csv"
                 if not parsed_months:
                     log.error(
-                        "GACC %d: indirilen dosya (%s) geçerli 'Date of data' satırı içermiyor; "
-                        "mevcut hedef korunuyor.",
+                        "GACC %d: downloaded file (%s) contains no valid 'Date of data' rows; "
+                        "preserving existing target.",
                         year,
                         downloaded.name,
                     )
                 else:
                     downloaded.replace(target)
-                    log.info("GACC %d indirildi -> %s (%d ay)", year, target.name, len(parsed_months))
+                    log.info("GACC %d downloaded -> %s (%d months)", year, target.name, len(parsed_months))
 
             if i < len(todo) - 1:
                 back = _wait_for(driver, X_BACK, 20)
                 if back is None:
-                    log.error("GACC 'Back' bulunamadı, kalan yıllar bir sonraki çalıştırmaya kaldı.")
+                    log.error("GACC 'Back' button not found; remaining years deferred to next run.")
                     break
                 driver.execute_script("arguments[0].click();", back)
                 time.sleep(3)

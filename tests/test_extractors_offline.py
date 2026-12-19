@@ -11,7 +11,7 @@ from src.extract import dgcis, eia, epdk, gacc, jodi
 
 
 # ---------------------------------------------------------
-# JODI testleri
+# JODI tests
 # ---------------------------------------------------------
 def test_jodi_filter_crude_imports_no_double_counting():
     raw = pd.DataFrame(
@@ -28,11 +28,11 @@ def test_jodi_filter_crude_imports_no_double_counting():
     jp_val = out.loc[out["REF_AREA"] == "JP", "OBS_VALUE"].iloc[0]
     de_val = out.loc[out["REF_AREA"] == "DE", "OBS_VALUE"].iloc[0]
     assert jp_val == pytest.approx(2500.0)
-    assert math.isnan(de_val)  # Gizli veri 0 değil NaN olmalı
+    assert math.isnan(de_val)  # Confidential values must become NaN, not 0
 
 
 def test_jodi_filter_missing_columns_raises():
-    with pytest.raises(ValueError, match="eksik sütunlar"):
+    with pytest.raises(ValueError, match="missing required columns"):
         jodi.filter_crude_imports(pd.DataFrame({"REF_AREA": ["JP"], "OBS_VALUE": [10]}))
 
 
@@ -82,12 +82,12 @@ def test_jodi_find_year_links_and_revision_update(tmp_path, monkeypatch):
     updated = pd.read_csv(master, index_col=0, parse_dates=True)
     assert updated.loc["2023-01-01", "DE"] == pytest.approx(50.0)
     assert updated.loc["2025-01-01", "JP"] == pytest.approx(215.0)
-    # Revizyon sonrası DE NaN olmuşsa eski değer (60.0) taşınmamalı!
+    # After revision, if DE becomes NaN, stale value (60.0) must not persist.
     assert pd.isna(updated.loc["2025-01-01", "DE"])
 
 
 # ---------------------------------------------------------
-# EIA testleri
+# EIA tests
 # ---------------------------------------------------------
 def test_eia_extract_and_weekly_fallback(tmp_path, monkeypatch):
     import sys
@@ -102,7 +102,7 @@ def test_eia_extract_and_weekly_fallback(tmp_path, monkeypatch):
 
         def get_series(self, sid, **kwargs):
             if sid == eia.MONTHLY_SERIES:
-                return pd.DataFrame()  # Boş dönüş -> haftalık fallback tetiklenmeli
+                return pd.DataFrame()  # Empty return -> triggers weekly fallback
             return pd.DataFrame(
                 {"value": [6000.0, 6200.0, 6100.0]},
                 index=pd.to_datetime(["2024-01-05", "2024-01-12", "2024-02-02"]),
@@ -112,12 +112,12 @@ def test_eia_extract_and_weekly_fallback(tmp_path, monkeypatch):
     eia.update()
 
     df = pd.read_csv(out_csv, index_col=0, parse_dates=True)
-    assert df.loc["2024-01-01", "ABD_Ithalat_KBD"] == pytest.approx(6100.0)
-    assert df.loc["2024-02-01", "ABD_Ithalat_KBD"] == pytest.approx(6100.0)
+    assert df.loc["2024-01-01", "US_Imports_KBD"] == pytest.approx(6100.0)
+    assert df.loc["2024-02-01", "US_Imports_KBD"] == pytest.approx(6100.0)
 
 
 # ---------------------------------------------------------
-# EPDK testleri
+# EPDK tests
 # ---------------------------------------------------------
 def test_epdk_month_detection_table_and_links(tmp_path, monkeypatch):
     assert epdk.detect_report_month("Kasım 2024 Petrol Piyasası Sektör Raporu") == (2024, 11)
@@ -150,7 +150,7 @@ def test_epdk_month_detection_table_and_links(tmp_path, monkeypatch):
     links = epdk.find_report_links(html, 2020)
     assert links == {(2024, 11): "https://www.epdk.gov.tr/DownloadDocument?id=101"}
 
-    # %PDF başlığı olmayan HTML hata yanıtını reddetmeli
+    # Reject HTML error responses without a %PDF header
     monkeypatch.setattr(epdk, "RAW_DIR", tmp_path)
 
     class FakeCurlSession:
@@ -172,7 +172,7 @@ def test_epdk_month_detection_table_and_links(tmp_path, monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "curl_cffi", SimpleNamespace(requests=SimpleNamespace(Session=FakeCurlSession)))
-    with pytest.raises(ValueError, match="geçerli PDF değil"):
+    with pytest.raises(ValueError, match="not a valid PDF"):
         epdk._process_report(2024, 11, "https://example.com/bad")
 
 
@@ -213,7 +213,7 @@ def test_epdk_find_report_links_html_variants():
 def test_epdk_real_2025_titles_and_candidate_fallback(tmp_path, monkeypatch):
     import sys
 
-    # Gerçek EPDK çıktısında görülen başlık biçimleri (jenerik img ikonu ve "pdf" kelimesi olmadan)
+    # Real EPDK title variants (generic icon without explicit "pdf" label)
     html = """
     <div>
       <p><a href="/Detay/DownloadDocument?id=jKekVOLPSRk="><img src="/img/file.png"/>2025 Yılı Petrol Piyasası Ocak Ayı Sektör Raporu</a></p>
@@ -230,14 +230,14 @@ def test_epdk_real_2025_titles_and_candidate_fallback(tmp_path, monkeypatch):
     """
     links, stats = epdk._collect_report_links(html, 2020)
     assert set(links.keys()) == {(2025, 1), (2025, 2), (2025, 3), (2025, 4), (2025, 5), (2025, 6)}
-    # Haziran için açık PDF etiketi olan aday öncelikli seçilmeli
+    # Explicit PDF label for June should take priority
     assert links[(2025, 6)] == "https://www.epdk.gov.tr/Detay/DownloadDocument?id=haz_pdf"
     assert stats["candidates_by_ym"][(2025, 6)] == [
         "https://www.epdk.gov.tr/Detay/DownloadDocument?id=haz_pdf",
         "https://www.epdk.gov.tr/Detay/DownloadDocument?id=haz_ek",
     ]
 
-    # Çoklu aday fallback: ilk URL xlsx (PK...), ikinci URL geçerli %PDF ise ikinciye düşüp başarmalı
+    # Multi-candidate fallback: skip xlsx (PK...) and succeed on valid %PDF
     monkeypatch.setattr(epdk, "RAW_DIR", tmp_path)
     monkeypatch.setattr(epdk, "parse_pdf", lambda p: (1_000_000.0, 400_000.0))
 
@@ -266,13 +266,13 @@ def test_epdk_real_2025_titles_and_candidate_fallback(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "curl_cffi", SimpleNamespace(requests=SimpleNamespace(Session=FakeCurlSession)))
     res = epdk._process_report(2025, 7, ["https://example.com/ek", "https://example.com/rapor"])
     assert res is not None
-    assert res["Tarih"] == "2025-07-01"
-    assert res["TR_Toplam_Ithalat_Ton"] == pytest.approx(1_000_000.0)
+    assert res["Date"] == "2025-07-01"
+    assert res["TR_Total_Imports_Tonnes"] == pytest.approx(1_000_000.0)
 
 
 def test_epdk_sibling_il_bazinda_annex_does_not_drop_main_report():
-    # Canlı EPDK HTML'inde 2024 Kasım ve Aralık ana rapor linkleri aynı <p>/<tr> içinde
-    # "Eki - İl Bazında Teslimler" linkiyle kardeş olarak durduğunda ana rapor korunmalı, ek atlanmalıdır.
+    # On live EPDK HTML, Nov/Dec 2024 main report links share a <p>/<tr>
+    # with provincial annex links; keep main report and skip annex.
     html = """
     <div>
       <p>
@@ -298,7 +298,7 @@ def test_epdk_sibling_il_bazinda_annex_does_not_drop_main_report():
         (2024, 11): "https://www.epdk.gov.tr/Detay/DownloadDocument?id=LFSK+oClrtg=",
         (2024, 12): "https://www.epdk.gov.tr/Detay/DownloadDocument?id=4R1jVrGAsKc=",
     }
-    assert stats["skipped_il_bazinda"] == 3
+    assert stats["skipped_provincial"] == 3
 
 
 def _make_minimal_docx_bytes() -> bytes:
@@ -314,12 +314,12 @@ def _make_minimal_docx_bytes() -> bytes:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         "<w:body><w:tbl>"
-        # Row 0: 'Ülke' (vMerge=restart) + 'İthalat (Ton)' (gridSpan=2)
+        # Row 0: Country (vMerge=restart) + Imports (gridSpan=2)
         "<w:tr>"
         '<w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Ülke</w:t></w:r></w:p></w:tc>'
         '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>İthalat (Ton)</w:t></w:r></w:p></w:tc>'
         "</w:tr>"
-        # Row 1: vMerge continue -> 'Ülke' miras alınmalı, 'Ham Petrol', 'Motorin'
+        # Row 1: vMerge continue inherits Country header
         "<w:tr>"
         '<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>'
         "<w:tc><w:p><w:r><w:t>Ham </w:t></w:r><w:r><w:t>Petrol</w:t></w:r></w:p></w:tc>"
@@ -341,7 +341,7 @@ def _make_minimal_docx_bytes() -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("[Content_Types].xml", content_types)
         zf.writestr("word/document.xml", doc_xml)
-    # _process_report <1024 byte koruması için ZIP yorumu veya ek dolgu dosyası ekle
+    # Pad ZIP archive so it passes _process_report minimum byte check
     buf2 = io.BytesIO()
     with zipfile.ZipFile(buf2, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("[Content_Types].xml", content_types)
@@ -361,7 +361,7 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
     assert epdk._detect_doc_type(b"<html>Error</html>") == "html"
     assert epdk._detect_doc_type(epdk._OLE2_MAGIC + b"W\x00o\x00r\x00d\x00D\x00o\x00c\x00u\x00m\x00e\x00n\x00t") == "doc"
 
-    # stdlib XML fallback (python-docx olmadan da çalışmalı)
+    # stdlib XML fallback (works without python-docx)
     docx_file = tmp_path / "sample.docx"
     docx_file.write_bytes(docx_bytes)
     monkeypatch.setitem(sys.modules, "docx", None)
@@ -370,7 +370,7 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
     assert parsed[0] == pytest.approx(2_500_000.0)
     assert parsed[1] == pytest.approx(1_250_000.5)
 
-    # python-docx kütüphane yolu da doğru çalışmalı
+    # python-docx code path
     FakeCell = lambda t: SimpleNamespace(text=t, tables=[])  # noqa: E731
     FakeRow = lambda vals: SimpleNamespace(cells=[FakeCell(v) for v in vals])  # noqa: E731
     FakeTable = SimpleNamespace(
@@ -384,7 +384,7 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
     assert epdk.parse_docx(docx_file) == pytest.approx((1_500_000.0, 600_000.0))
     monkeypatch.setitem(sys.modules, "docx", None)
 
-    # XLSX doğrulaması + parse_xlsx
+    # XLSX detection and parse_xlsx
     xlsx_file = tmp_path / "sample.xlsx"
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -395,7 +395,7 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
     assert epdk._detect_doc_type(xlsx_file.read_bytes()) == "xlsx"
     assert epdk.parse_xlsx(xlsx_file) == pytest.approx((900_000.0, 300_000.0))
 
-    # Word ikonu / .docx linki elenmemeli, PDF öncelikli kalmalı, Excel atlanmalı
+    # Keep Word/.docx links, prioritize PDF, skip Excel
     html = """
     <div>
       <p>2020 Yılı Kasım Ayı Petrol Piyasası Sektör Raporu
@@ -413,7 +413,7 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
         (2021, 3): "https://www.epdk.gov.tr/files/2021_mart.docx",
     }
 
-    # ZIP içindeki DOCX yanıtı + cookie/Referer aktarımı + cache okuma doğrulaması
+    # DOCX inside ZIP + cookie/Referer forwarding + cache read
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w") as zf:
         zf.writestr("rapor_2025_02.docx", docx_bytes)
@@ -449,20 +449,20 @@ def test_epdk_docx_xlsx_zip_and_word_links(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "curl_cffi", SimpleNamespace(requests=SimpleNamespace(Session=FakeCurlSession)))
     row = epdk._process_report(2025, 2, "https://example.com/doc202502", cookies={"ASP.NET_SessionId": "abc"})
     assert row is not None
-    assert row["TR_Toplam_Ithalat_Ton"] == pytest.approx(2_500_000.0)
-    assert row["TR_Rusya_Ithalat_Ton"] == pytest.approx(1_250_000.5)
+    assert row["TR_Total_Imports_Tonnes"] == pytest.approx(2_500_000.0)
+    assert row["TR_Russia_Imports_Tonnes"] == pytest.approx(1_250_000.5)
     assert seen_sessions[-1].headers.get("Referer") == epdk.EPDK_PAGE
     assert seen_sessions[-1].cookies.get("ASP.NET_SessionId") == "abc"
     assert (tmp_path / "epdk" / "2025" / "epdk_2025_02.docx").exists()
 
-    # Önbellekte geçerli DOCX varken ağa gitmeden doğrudan okunmalı
-    monkeypatch.setitem(sys.modules, "curl_cffi", SimpleNamespace(requests=SimpleNamespace(Session=lambda **kw: (_ for _ in ()).throw(AssertionError("ağ çağrılmamalı")))))
+    # Valid cached DOCX must be read without network calls
+    monkeypatch.setitem(sys.modules, "curl_cffi", SimpleNamespace(requests=SimpleNamespace(Session=lambda **kw: (_ for _ in ()).throw(AssertionError("network must not be called")))))
     cached_row = epdk._process_report(2025, 2, "https://example.com/doc202502")
-    assert cached_row["TR_Toplam_Ithalat_Ton"] == pytest.approx(2_500_000.0)
+    assert cached_row["TR_Total_Imports_Tonnes"] == pytest.approx(2_500_000.0)
 
 
 # ---------------------------------------------------------
-# DGCIS ve GACC testleri
+# DGCIS and GACC tests
 # ---------------------------------------------------------
 def test_dgcis_target_periods_completed_month(monkeypatch):
     monkeypatch.setattr(dgcis, "END_DATE", "2026-12-31")
@@ -630,7 +630,7 @@ def test_dgcis_marquee_intercept_and_refresh(monkeypatch):
     assert sorted_el.selected == "1"
     assert comm_el.selected == "S5"
 
-    # _wait_result_refresh: önce {{user.RNUM}} şablonunu yok saymalı, sonra "Total 0 Records" için False dönmeli
+    # _wait_result_refresh ignores {{user.RNUM}} template then returns False for "Total 0 Records"
     class FakeNode:
         def __init__(self, text, displayed=True, html=""):
             self.text = text
@@ -727,7 +727,7 @@ def test_dgcis_alert_first_delete_all_recovery(monkeypatch):
 
     class AlertDriver:
         def __init__(self):
-            # sel_list1 başlangıçta "ALL" dolu olsun; ilk add'te açık uyarı üretsin, temizlendikten sonra başarılsın
+            # sel_list1 starts with "ALL"; first add raises alert, succeeds after clearing
             self.lists = {"sel_list1": ["ALL"], "sel_list4": ["ALL"]}
             self.selects = {
                 "con": FakeSelectEl([FakeOpt("", "SELECT"), FakeOpt("15344", "RUSSIA")]),
@@ -765,7 +765,7 @@ def test_dgcis_alert_first_delete_all_recovery(monkeypatch):
             elif isinstance(el, tuple) and "sel_list1" in el[1]:
                 self.add_calls += 1
                 if self.add_calls == 1:
-                    # İlk denemede DGCIS "FIRST DELETE ALL VALUE " fırlatsın
+                    # Simulate DGCIS alert on first attempt
                     self.open_alert = "FIRST DELETE ALL VALUE "
                 else:
                     self.lists["sel_list1"] = ["15344"]
@@ -803,7 +803,7 @@ def test_dgcis_alert_first_delete_all_recovery(monkeypatch):
     assert drv.lists["sel_list1"] == ["15344"]
     assert drv.accepted_alerts == ["FIRST DELETE ALL VALUE "]
 
-    # sel_list4 "A" zaten seçili değil; "ALL" temizlenip "A" eklenmeli
+    # Clear "ALL" and add "A" in sel_list4
     dgcis._ensure_filter_added(drv, wait, drv.fake_click, "port", "A", "sel_list4")
     assert drv.lists["sel_list4"] == ["A"]
 
@@ -852,7 +852,7 @@ def test_dgcis_atomic_refresh_ignores_stale_and_loading_rows(monkeypatch):
     new_sig = "1|S5|CRUDE|RUSSIA|SIKKA|TON|2500|2|2"
     new_row = ["1", "S5", "CRUDE", "RUSSIA", "SIKKA", "TON", "2500", "2", "2"]
 
-    # Senaryo 1: Önce eski ay satırları + pending HTTP, sonra geçici "Total 0" flash'ı, ardından gerçek yeni ay satırları (2 kararlı okuma)
+    # Case 1: stale rows + pending HTTP, transient "Total 0" flash, then stable new rows
     drv1 = AtomicFakeDriver(
         [
             {"state": "rows", "rows": [["1", "S5", "CRUDE", "RUSSIA", "MUNDRA", "TON", "1000", "1", "1"]], "sig": old_sig, "pending": 1, "html": "old"},
@@ -867,7 +867,7 @@ def test_dgcis_atomic_refresh_ignores_stale_and_loading_rows(monkeypatch):
     assert has_rows is True
     assert extracted == [new_row]
 
-    # Senaryo 2: Onaylı boş ay (geçiş + 3 kararlı boş kontrol) -> False ve boş satır listesi
+    # Case 2: confirmed empty month (transition + 3 stable reads) -> False
     drv2 = AtomicFakeDriver(
         [
             {"state": "pending", "rows": [], "sig": "PENDING:", "pending": 1, "html": "wait"},
@@ -886,7 +886,7 @@ def test_gacc_months_and_missing_years(tmp_path, monkeypatch):
     monkeypatch.setattr(gacc, "CHINA_RAW_DIR", tmp_path)
     monkeypatch.setattr(gacc, "START_DATE", "2024-01-01")
 
-    # 2024: 12 benzersiz ay -> tam kabul edilmeli
+    # 2024: 12 unique months -> complete
     rows_2024 = [
         {"Date of data": f"2024-{m:02d}", "Trading partner": p, "Quantity": "1000"}
         for m in range(1, 13)
@@ -894,7 +894,7 @@ def test_gacc_months_and_missing_years(tmp_path, monkeypatch):
     ]
     pd.DataFrame(rows_2024).to_csv(tmp_path / "2024_china.csv", index=False)
 
-    # 2025: 13 satır ama sadece 2 benzersiz ay! (satır sayısı tuzağı testi)
+    # 2025: 13 rows but only 2 unique months (row-count trap guard)
     rows_2025 = [
         {"Date of data": f"20250{1 if i < 7 else 2}", "Trading partner": f"Partner{i}", "Quantity": "100"}
         for i in range(13)
