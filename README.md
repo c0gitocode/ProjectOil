@@ -1,17 +1,13 @@
-# ProjectOil: Sanctions, Trade Reallocation, and Petroyuan Settlement in Global Crude Oil Markets (2018–2026)
-
-> **An Automated ETL Pipeline and Econometrics 1 Research Framework**  
-> **Sample Period:** January 2018 – February 2026 ($N = 98$ months; $49$ pre-invasion, $49$ post-invasion)  
-> **Coverage:** China (`GACC`), India (`DGCIS`/`JODI`), Türkiye (`EPDK`), United States (`EIA`), and Balanced `JODI` Economies
+# ProjectOil: Trade Reallocation, and Petroyuan Settlement in Global Crude Oil Markets (2018–2026)
 
 ---
 
-## Executive Summary
+## Summary
 
-Following the February 2022 invasion of Ukraine, Western financial sanctions, maritime embargoes, and the G7/EU \$60/bbl price cap reshaped global crude oil trade flows and settlement currencies. **ProjectOil** is an automated Python ETL (Extract–Transform–Load) and **Econometrics 1** analysis pipeline structured around two pillars:
+Following the February 2022 invasion of Ukraine, Western financial sanctions, maritime embargoes reshaped global crude oil trade flows and settlement currencies. **ProjectOil** is an automated Python ETL  and **Econometrics** analysis pipeline structured around two pillars:
 
-1. **Pillar I — Physical Trade Reallocation (Zero-Assumption Pillar):** Quantifies how crude oil imports shifted toward China, India, and Türkiye using strictly official customs and regulatory data (`GACC`, `DGCIS`, `EPDK`, `JODI`, `EIA`) with **zero currency-share assumptions**.
-2. **Pillar II — Currency Settlement Shift (Petrodollar vs. Petroyuan Pillar):** Estimates non-USD/non-pegged settlement volumes using milestone-based, literature-backed settlement share schedules documented in [`data/assumptions/SOURCES.md`](data/assumptions/SOURCES.md), bounded by a $\pm 5\%$ post-2022 sensitivity band.
+1. **I — Physical Trade Reallocation (Zero-Assumption Pillar):** Quantifies how crude oil imports shifted toward China, India, and other countries using strictly official customs and regulatory data (`GACC`, `DGCIS`, `EPDK`, `JODI`, `EIA`) with **zero currency-share assumptions**.
+2. **II — Currency Settlement Shift (Petrodollar vs. Petroyuan Pillar):** Estimates non-USD/non-pegged settlement volumes using milestone-based, literature-backed settlement share schedules documented in [`data/assumptions/SOURCES.md`](data/assumptions/SOURCES.md), bounded by a $\pm 5\%$ post-2022 sensitivity band.
 
 ### Headline Empirical Findings (2018–01 to 2026–02)
 
