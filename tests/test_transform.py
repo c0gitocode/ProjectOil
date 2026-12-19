@@ -13,18 +13,23 @@ def test_assumptions_csv_validity_and_band_start():
     assert not cn_shares["source"].str.contains("kaynak eklenmeli", case=False, na=False).any()
     assert not in_shares["source"].str.contains("kaynak eklenmeli", case=False, na=False).any()
 
-    dates = pd.to_datetime(["2020-01-01", "2022-01-01", "2022-02-01", "2024-06-01"])
+    dates = pd.to_datetime(["2020-01-01", "2022-01-01", "2022-02-01", "2024-08-01", "2026-02-01"])
     wide = transform.shares_for_dates(cn_shares, dates)
     assert wide.loc["2020-01-01", "russia"] == pytest.approx(0.0)
-    assert wide.loc["2022-02-01", "russia"] == pytest.approx(0.15)
-    assert wide.loc["2024-06-01", "russia"] == pytest.approx(0.92)
+    assert wide.loc["2022-02-01", "russia"] == pytest.approx(0.10)
+    assert wide.loc["2024-08-01", "russia"] == pytest.approx(0.91)
+    assert wide.loc["2024-08-01", "iran"] == pytest.approx(0.92)
+    assert wide.loc["2024-08-01", "venezuela"] == pytest.approx(0.50)
+    assert wide.loc["2026-02-01", "venezuela"] == pytest.approx(0.05)
+    assert wide.loc["2024-08-01", "brazil"] == pytest.approx(0.0)
+    assert wide.loc["2024-08-01", "saudi"] == pytest.approx(0.0)
 
     sc = transform.share_scenarios(wide)
     # Uncertainty band must stay closed before 2022-02 (High == Low == Base)
     assert (sc["_High"].loc["2020-01-01"] == sc[""].loc["2020-01-01"]).all()
     assert (sc["_Low"].loc["2022-01-01"] == sc[""].loc["2022-01-01"]).all()
-    assert sc["_High"].loc["2022-02-01", "russia"] == pytest.approx(0.20)
-    assert sc["_Low"].loc["2022-02-01", "russia"] == pytest.approx(0.10)
+    assert sc["_High"].loc["2022-02-01", "russia"] == pytest.approx(0.15)
+    assert sc["_Low"].loc["2022-02-01", "russia"] == pytest.approx(0.05)
 
 
 def test_compute_china_imports_and_payment():
@@ -34,6 +39,7 @@ def test_compute_china_imports_and_payment():
             {"Date of data": "2021-01", "Trading partner": "Russia", "Quantity": "1,000,000", "US dollar": "400000"},
             {"Date of data": "2021-01", "Trading partner": "Iran", "Quantity": "500000", "US dollar": "150000"},
             {"Date of data": "2023-01", "Trading partner": "Russia", "Quantity": "2000000", "US dollar": "1000000"},
+            {"Date of data": "2023-01", "Trading partner": "Venezuela, RB", "Quantity": "1000000", "US dollar": "400000"},
             {"Date of data": "2023-01", "Trading partner": "Saudi Arabia", "Quantity": "2000000", "US dollar": "1200000"},
         ]
     )
@@ -43,6 +49,9 @@ def test_compute_china_imports_and_payment():
     assert world_2021["KBD"] == pytest.approx(1500.0 * config.BBL_PER_TONNE / 1000.0 / 31.0)
 
     pay = transform.compute_china_payment(imp, transform.load_shares(config.ASSUMPTION_FILES["china"]))
+    assert {"CN_iran_KBD", "CN_venezuela_KBD"} <= set(pay.columns)
+    assert pay.loc["2021-01-01", "CN_iran_KBD"] > 0.0
+    assert pay.loc["2023-01-01", "CN_venezuela_KBD"] > 0.0
     # Accounting identity: Petroyuan + Petrodollar == Total and cross-symmetry of low/high bands
     assert (pay["China_Petroyuan_KBD"] + pay["China_Petrodollar_KBD"]).tolist() == pytest.approx(
         pay["China_Total_KBD"].tolist(), abs=0.01
@@ -151,11 +160,14 @@ def test_compute_zero_assumption_global_strict_broad_discount_and_no_backfill():
     kg_per_bbl = 1000.0 / config.BBL_PER_TONNE
     gacc_rows = []
     for d in dates:
-        # Russia @ $50/bbl, Malaysia @ $60/bbl, Saudi Arabia @ $80/bbl
+        # Russia @ $50/bbl, Malaysia @ $60/bbl, Indonesia @ $55/bbl (excluded from benchmark), Saudi Arabia @ $80/bbl
         gacc_rows.append({"Date": d, "Partner": "Russia", "Quantity_kg": 1000.0 * kg_per_bbl, "USD": 50_000.0, "KBD": 1000.0})
+        gacc_rows.append({"Date": d, "Partner": "Iran", "Quantity_kg": 200.0 * kg_per_bbl, "USD": 9_000.0, "KBD": 200.0})
+        gacc_rows.append({"Date": d, "Partner": "Venezuela", "Quantity_kg": 100.0 * kg_per_bbl, "USD": 4_500.0, "KBD": 100.0})
         gacc_rows.append({"Date": d, "Partner": "Malaysia", "Quantity_kg": 500.0 * kg_per_bbl, "USD": 30_000.0, "KBD": 500.0})
+        gacc_rows.append({"Date": d, "Partner": "Indonesia", "Quantity_kg": 300.0 * kg_per_bbl, "USD": 16_500.0, "KBD": 300.0})
         gacc_rows.append({"Date": d, "Partner": "Saudi Arabia", "Quantity_kg": 1000.0 * kg_per_bbl, "USD": 80_000.0, "KBD": 1000.0})
-        gacc_rows.append({"Date": d, "Partner": "World", "Quantity_kg": 2500.0 * kg_per_bbl, "USD": 160_000.0, "KBD": 10_000.0})
+        gacc_rows.append({"Date": d, "Partner": "World", "Quantity_kg": 3100.0 * kg_per_bbl, "USD": 190_000.0, "KBD": 10_000.0})
     china_imp = pd.DataFrame(gacc_rows)
 
     z = transform.compute_zero_assumption_global(
@@ -163,21 +175,22 @@ def test_compute_zero_assumption_global_strict_broad_discount_and_no_backfill():
     )
     assert pd.isna(z.loc["2021-01-01", "IN_Russia_KBD"])
     assert pd.isna(z.loc["2021-01-01", "Zero_Broad_Share_Pct"])
-    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Strict_KBD"] == pytest.approx(1100.0)
-    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Broad_KBD"] == pytest.approx(1600.0)
+    assert z.loc["2021-01-01", "CN_Iran_Ven_KBD"] == pytest.approx(300.0)
+    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Strict_KBD"] == pytest.approx(1400.0)
+    assert z.loc["2021-01-01", "CN_TR_Sanctioned_Broad_KBD"] == pytest.approx(1900.0)
 
-    # Price discount check: Benchmark ($80) - Russia ($50) = $30/bbl
+    # Price discount check: Benchmark ($80 Saudi only; Iran/Ven/Malaysia/Indonesia excluded) - Russia ($50) = $30/bbl
     assert z.loc["2021-06-01", "CN_Russia_Discount_USD_bbl"] == pytest.approx(30.0)
     assert z.loc["2021-06-01", "GACC_vs_JODI_CN_Diff_Pct"] == pytest.approx(0.0)
 
-    # 2021-06: Strict = 1000 (CN) + 800 (IN) + 120 (TR) = 1920; Broad = +500 (MY) = 2420
-    assert z.loc["2021-06-01", "Zero_Strict_KBD"] == pytest.approx(1920.0)
-    assert z.loc["2021-06-01", "Zero_Broad_KBD"] == pytest.approx(2420.0)
+    # 2021-06: Strict = 1300 (CN) + 800 (IN) + 120 (TR) = 2220; Broad = +500 (MY) = 2720
+    assert z.loc["2021-06-01", "Zero_Strict_KBD"] == pytest.approx(2220.0)
+    assert z.loc["2021-06-01", "Zero_Broad_KBD"] == pytest.approx(2720.0)
 
     # 2022-06: IN_Russia_KBD (9999) capped at JODI total (4500)
     assert z.loc["2022-06-01", "IN_Russia_KBD"] == pytest.approx(4500.0)
-    assert z.loc["2022-06-01", "Zero_Strict_KBD"] == pytest.approx(1000.0 + 4500.0 + 350.0)
-    assert z.loc["2022-06-01", "Zero_Broad_KBD"] == pytest.approx(1500.0 + 4500.0 + 350.0)
+    assert z.loc["2022-06-01", "Zero_Strict_KBD"] == pytest.approx(1300.0 + 4500.0 + 350.0)
+    assert z.loc["2022-06-01", "Zero_Broad_KBD"] == pytest.approx(1800.0 + 4500.0 + 350.0)
 
 
 def test_legacy_turkish_columns_auto_normalized_in_global_and_zero():

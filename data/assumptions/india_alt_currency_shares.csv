@@ -1,9 +1,8 @@
 country_group,effective_from,alt_share,source
-russia,2018-01-01,0.00,Pre-war USD settlement baseline
-russia,2022-04-01,0.08,Initial post-invasion discounted cargoes; early RUB trials alongside USD/AED (Reuters 2022)
-russia,2022-10-01,0.15,Private Indian refiners expand CNY/RUB settlement ahead of EU maritime embargo (S&P Global; Reuters 2023)
-russia,2023-04-01,0.24,State-owned Indian Oil Corp joins private refiners in paying CNY in Q2 2023 (Reuters Jul 2023)
-russia,2023-10-01,0.14,New Delhi pushback pauses state-refiner CNY payments in favor of USD-pegged AED (Reuters Oct 17 2023)
-russia,2024-04-01,0.25,Private-refiner CNY continuity and Sberbank/VTB direct RUB-INR settlement expansion (Reuters 2024)
-russia,2025-01-01,0.30,Maturing bilateral RUB-INR banking rails reducing third-currency conversion (Reuters 2025)
-russia,2025-10-01,0.35,Russian traders request CNY and IOC resumes direct yuan payments for Russian cargoes (Reuters Oct 7-8 2025)
+russia,2018-01-01,0.00,Pre-war USD settlement baseline (~1.7% Russian share in Indian crude imports)
+russia,2022-04-01,0.05,Initial discounted Urals cargoes settled predominantly in USD; RBI opens SRVA Rupee Vostro framework Jul 2022 (RBI; Reuters 2022)
+russia,2023-01-01,0.10,Western banks exit USD clearing; Indian refiners shift majority of payments to USD-pegged UAE Dirham AED via Dubai traders (Al Arabiya Feb 2023)
+russia,2023-06-01,0.25,Stranded Rupee crisis stalls INR talks & Urals breaches $60 cap; IOC and two private refiners begin CNY payments in Jun 2023 (Reuters Jul 2023)
+russia,2023-10-01,0.12,New Delhi halts state-refiner CNY payments delaying 7 cargoes & 6 Sokol tankers; temporary fallback to USD-pegged AED (Economic Times Oct 2023; Business Times 2024)
+russia,2024-05-01,0.35,Reliance signs May 2024 Rosneft RUB payment deal via HDFC-Gazprombank (expanded Dec 2024 to 500 kbd 10-yr contract; India Today May 2024; Kpler)
+russia,2025-09-01,0.55,UCO Bank clears Nayara INR payments post-EU 18th package (Sep 2025) & IOC resumes CNY settlement (Oct 2025) alongside RUB-INR rails while Dubai AED legs persist (Reuters Oct 2025; Economic Times 2026)

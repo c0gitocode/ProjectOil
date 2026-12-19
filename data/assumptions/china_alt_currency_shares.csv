@@ -1,36 +1,34 @@
 country_group,effective_from,alt_share,source
-russia,2018-01-01,0.00,Pre-sanctions USD/EUR oil invoicing baseline (Columbia CGEP 2023)
-russia,2022-02-01,0.15,Initial SWIFT freeze and local-currency shift (Columbia CGEP 2023; Bank of Russia 2022)
-russia,2022-07-01,0.45,Rosneft/ESPO transition to RMB and RUB tenders (Reuters; Bank of Russia H2 2022)
-russia,2023-01-01,0.70,EU maritime embargo and G7 $60 cap accelerate RMB/RUB migration (Novak/Reuters Apr 2023)
-russia,2023-07-01,0.85,Over 80% of Russia-China bilateral trade settled in RUB and CNY (Reuters Jul 2023)
-russia,2024-01-01,0.92,Bank of Russia export receipt breakdown and MERICS China-Russia Dashboard (2024)
-russia,2025-01-01,0.95,Near-complete RUB/CNY bilateral energy settlement (>91% Asian non-USD receipts; CBR 2025)
-iran_venezuela,2018-01-01,0.15,INE RMB crude futures launch and early US sanctions on Iran/PDVSA (Columbia CGEP 2023)
-iran_venezuela,2022-02-01,0.80,Shandong independent refiners settle Iranian/Venezuelan barrels primarily in RMB (US Treasury; Kpler 2023)
-iran_venezuela,2023-01-01,0.85,Primary RMB settlement via Chinese regional banks without USD exposure (Carnegie Endowment 2026)
-iran_venezuela,2024-01-01,0.90,US Treasury and Carnegie Endowment (2026) assessment of RMB-denominated Iranian oil flows
-iran_venezuela,2025-01-01,0.95,Tightened US secondary sanctions isolate direct flows from USD clearing (Carnegie Endowment 2026)
+russia,2018-01-01,0.00,Pre-war USD/EUR oil invoicing baseline (~80% USD/EUR in Russian exports; CBR/OeNB 2023)
+russia,2022-02-01,0.10,Initial post-invasion sanctions; 2022 full-year Russian oil averaged 15% RUB/CNY vs 85% USD/EUR (Russian MinEnergy/Izvestia)
+russia,2022-05-01,0.25,First CNY settlement option offered on May-loading Far East ESPO crude cargoes (Paramount/Bloomberg Q2 2022)
+russia,2022-11-01,0.55,Novak confirms oil/coal shift to RUB & CNY; Rosneft converts ~60% of ESPO contracts to RMB (Columbia CGEP Feb 2023)
+russia,2023-01-01,0.75,EU Dec 5 maritime ban & G7 $60 cap trigger mass migration of China-bound crude to CNY/RUB (CBR 2024 Annual Report)
+russia,2023-07-01,0.88,CNPC long-term ESPO RMB contracts & seaborne Urals push China-Russia oil non-USD share near ~90% (CBR/BOFIT 2024)
+russia,2024-07-01,0.91,MOEX & VTB Shanghai sanctions (Jun 2024) shift mix toward RUB/NRA/netting; Russian oil hits 67% CNY + 24% RUB = 91% (Russian MinEnergy Sep 2025)
+russia,2025-07-01,0.94,Russian oil USD+EUR share falls to 6% (5% USD + 1% EUR); RUB reaches 60-69% of Asian exports alongside ESPO CNY contracts (CBR Q1 2026 BoP; Sechin EEF Sep 2026)
+iran,2018-01-01,0.18,Early RMB settlement (~18% in 2018) following INE RMB crude futures launch & US sanctions return (Naderi & Maleki 2024)
+iran,2022-02-01,0.85,Shandong teapot refiners settle direct Iranian crude primarily in RMB via Zhejiang Chouzhou Bank (US Treasury; TRM Labs Nov 2026)
+iran,2023-01-01,0.90,Migration from ICBC to Chouzhou/Ping An regional accounts & ChuXin closed-loop RMB barter pool (WSJ Oct 2025; TRM Labs 2026)
+iran,2024-01-01,0.92,~92% RMB & ChuXin/SINOSURE closed-loop settlement ($8.4bn pool) vs ~8% front-company USD clearing (Naderi & Maleki; Carnegie Jul 2026)
+venezuela,2018-01-01,0.15,China Development Bank (CDB) debt-for-oil physical repayment barrels & early non-USD trials (AidData; USCC Jan 2026)
+venezuela,2022-02-01,0.70,Shandong teapot RMB settlement & CDB debt-service offset barrels under US PDVSA sanctions (USCC Jan 2026)
+venezuela,2023-10-01,0.75,RMB & CDB debt offset peak including first 1m bbl cross-border e-CNY crude trade on SHPGX (USCC Jan 2026; SHPGX Oct 2023)
+venezuela,2024-04-01,0.50,Expiration of US GL 44 prompts PDVSA to demand ~50% spot payment in 1:1 USD-pegged Tether USDT (shadow dollarization; USCC Jan 2026)
+venezuela,2026-01-01,0.05,US tanker seizures & Jan 2026 Maduro operation halt shadow China line; new PDVSA sales re-integrate into USD system (House CCP Committee; OFAC 2026)
 malaysia,2018-01-01,0.00,Pre-2022 standard USD regional crude pricing baseline
-malaysia,2022-02-01,0.40,Off-Malaysia ship-to-ship (STS) transshipment of RMB-settled Iranian/Venezuelan crude (Kpler; Reuters 2023)
-malaysia,2023-01-01,0.55,GACC Malaysian imports surpass domestic Malaysian output via STS relabeling (Columbia CGEP; Kpler 2024)
-malaysia,2024-01-01,0.65,1.3 mbd GACC imports vs 0.54 mbd output (~60% STS sanctioned crude) plus >25% MYR-RMB LCS (Columbia CGEP; Carnegie 2026)
-malaysia,2025-01-01,0.70,Sustained STS transshipment and China-Malaysia local-currency settlement framework (Kpler; Carnegie 2026)
-indonesia,2018-01-01,0.00,Pre-2022 USD regional crude baseline
-indonesia,2022-02-01,0.03,PBoC-Bank Indonesia Local Currency Settlement (LCS) pilot framework
-indonesia,2024-01-01,0.10,PBoC-BI Local Currency Transaction expansion and initial STS origin relabeling (Columbia CGEP 2026)
-indonesia,2025-01-01,0.20,Surge in Indonesian-labeled STS crude exports to China from 3 kbd to 291 kbd (Kpler; Columbia CGEP Mar 2026)
-brazil,2018-01-01,0.00,USD-denominated Atlantic basin crude baseline
-brazil,2023-04-01,0.05,Brazil-China local-currency trade pact and ICBC RMB clearing bank launch (Banco Central do Brasil; Reuters Apr 2023)
-brazil,2024-01-01,0.10,Gradual RMB adoption in bilateral commodity settlement (Carnegie Endowment Jul 2026)
-brazil,2025-05-01,0.15,PBoC-Banco Central do Brasil BRL 157bn ($28bn) 5-year currency swap agreement (BCB May 2025)
-uae,2018-01-01,0.00,USD-pegged Gulf petrodollar baseline
-uae,2023-07-01,0.02,Pilot RMB energy trades via Shanghai Petroleum & Natural Gas Exchange and UAE RMB clearing bank (S&P Global Aug 2024)
-uae,2024-07-01,0.04,"PBOC GCC RMB goods settlement (<10% of bilateral goods trade, concentrated in UAE; Carnegie Endowment Jul 2026)"
-uae,2025-07-01,0.05,Modest UAE-China RMB spot energy settlement alongside dominant USD term contracts (Carnegie Endowment Jul 2026)
-saudi,2018-01-01,0.00,USD-denominated Saudi Aramco term contract baseline (S&P Global Aug 2024)
-saudi,2024-01-01,0.01,PBoC-SAMA RMB 50bn swap signed Nov 2023; crude term sales remain overwhelmingly USD (S&P Global Aug 2024)
-saudi,2025-01-01,0.02,"Limited GCC RMB goods trade share (<10% total goods, marginal in Saudi crude; Carnegie Endowment Jul 2026)"
+malaysia,2022-07-01,0.45,GACC zeroes direct Iran imports (Jul 2022) as Iranian RMB-settled barrels reroute via eastern Malaysia STS (Kpler; USCC 2026)
+malaysia,2023-01-01,0.58,GACC Malaysian imports surpass Malaysia's ~535 kbd domestic output due to RMB-settled Iranian STS (Kpler 2024)
+malaysia,2024-01-01,0.65,1.3 mbd GACC Malaysia imports vs 0.535 mbd output (~89% of China's Iranian oil via STS) plus MYR-RMB LCS (Kpler; House CCP Committee 2025)
+malaysia,2025-07-01,0.55,Malaysia MMEA tightens east-coast STS rules (Jul 2025) halving shadow STS volume as tankers shift to Indonesian waters (Lloyd's List Aug 2025; Kpler)
+indonesia,2018-01-01,0.00,Minimal pre-2024 crude exports to China (<3 kbd) settled in standard USD
+indonesia,2024-07-01,0.35,Initial shadow-fleet STS relabeling of RMB-settled Iranian crude off Riau/Batam waters (Kpler; Business Times 2025)
+indonesia,2025-07-01,0.65,Post-Jul 2025 Malaysia STS crackdown shifts Iranian shadow transfers to Batam/Kabil (+$6.65bn surge to ~291 kbd; Kpler; Iran Intl Sep 2025)
+uae,2018-01-01,0.00,USD-pegged AED (3.6725/USD) Gulf petrodollar baseline
+uae,2023-07-01,0.02,PBOC-CBUAE 32.6bn RMB swap renewal & SHPGX pilot RMB energy settlement capability (Carnegie Jul 2026)
+uae,2025-01-01,0.03,First Abu Dhabi Bank joins CIPS directly as 2nd UAE RMB clearing bank; ADNOC crude term contracts remain >95% USD (Carnegie Jul 2026)
 oman,2018-01-01,0.00,USD-pegged OMR and DME Oman crude benchmark settled in USD
-oman,2024-01-01,0.02,Minor RMB spot hedging/settlement by Chinese independent refiners importing Oman blend (USCC Nov 2026)
-iraq,2018-01-01,0.00,Iraq SOMO crude sales settled strictly in USD via Federal Reserve Bank of New York accounts
+oman,2023-01-01,0.02,Minor physical delivery & spot RMB hedging linked to Shanghai INE RMB crude futures (USCC Nov 2026)
+saudi,2018-01-01,0.00,Aramco 2026 H1/Q3 filings confirm USD/SAR-pegged revenues; zero drawdown on 50bn RMB SAMA swap (expired Nov 2026) & Sep 2026 mBridge exit (Carnegie Jul 2026; Forbes ME Dec 2026)
+brazil,2018-01-01,0.00,Petrobras 2024-2025 SEC Form 20-F confirms USD functional currency & USD-indexed crude contracts; Aug 2023 BRL-CNY deal was Eldorado pulp not oil (SEC 20-F; USCC Nov 2026)
+iraq,2018-01-01,0.00,SOMO crude proceeds deposit strictly in USD into FRBNY IRAQ2 account; Feb 2023 & Feb 2026 CBI CNY rules cover only Iraqi non-oil imports from China (CBI; Middle East Eye 2026)

@@ -47,9 +47,11 @@ JODI_EXCLUDED_FROM_OTHER = {"IN", "IND", "CN", "CHN", "US", "USA", "TR", "TUR"}
 CHINA_PARTNER_GROUPS = {
     "russia": "russia",
     "russian federation": "russia",
-    "iran": "iran_venezuela",
-    "iran, islamic rep.": "iran_venezuela",
-    "venezuela": "iran_venezuela",
+    "iran": "iran",
+    "iran, islamic rep.": "iran",
+    "venezuela": "venezuela",
+    "venezuela, rb": "venezuela",
+    "bolivarian republic of venezuela": "venezuela",
     "malaysia": "malaysia",
     "indonesia": "indonesia",
     "saudi arabia": "saudi",
@@ -526,7 +528,9 @@ def compute_zero_assumption_global(
         .fillna(0.0)
     )
     cn_rus = by_group["russia"] if "russia" in by_group.columns else pd.Series(0.0, index=cn_world.index)
-    cn_iv = by_group["iran_venezuela"] if "iran_venezuela" in by_group.columns else pd.Series(0.0, index=cn_world.index)
+    cn_iran = by_group["iran"] if "iran" in by_group.columns else pd.Series(0.0, index=cn_world.index)
+    cn_ven = by_group["venezuela"] if "venezuela" in by_group.columns else pd.Series(0.0, index=cn_world.index)
+    cn_iv = cn_iran + cn_ven
     cn_mal = by_group["malaysia"] if "malaysia" in by_group.columns else pd.Series(0.0, index=cn_world.index)
 
     # Chinese customs CIF unit-price discount: unsanctioned benchmark minus Russia (USD/bbl)
@@ -537,7 +541,7 @@ def compute_zero_assumption_global(
     rus_px_grp = valid_px[valid_px["group"] == "russia"].groupby("Date")[["USD", "bbl"]].sum()
     cn_rus_usd_bbl = (rus_px_grp["USD"] / rus_px_grp["bbl"]).where(rus_px_grp["bbl"] > 0).reindex(cn_world.index)
 
-    bench_mask = ~valid_px["group"].isin(["russia", "iran_venezuela", "malaysia"])
+    bench_mask = ~valid_px["group"].isin(["russia", "iran", "venezuela", "malaysia", "indonesia"])
     bench_grp = valid_px[bench_mask].groupby("Date")[["USD", "bbl"]].sum()
     cn_bench_usd_bbl = (bench_grp["USD"] / bench_grp["bbl"]).where(bench_grp["bbl"] > 0).reindex(cn_world.index)
 
