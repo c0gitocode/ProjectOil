@@ -11,7 +11,7 @@ Following the February 2022 invasion of Ukraine, Western financial sanctions, ma
 
 ### Headline Empirical Findings (2018–01 to 2026–02)
 
-* **Global Crude Trade Volume Stayed Stable (+1.20%):** Covered imports averaged **38,893.8 KBD** pre-war (2018–01 to 2022–01) and **39,359.0 KBD** post-war (2022–02 to 2026–02). Sanctions reallocated trade routes rather than reducing aggregate physical volume.
+* **Global Crude Trade Volume Stayed Stable (+1.20%):** Covered imports averaged **38,893.8 KBD** pre-war (2018–01 to 2022–01) and **39,359.0 KBD** post-war (2022–02 to 2026–02).
 * **Zero-Assumption Sanctioned Crude Share More Than Doubled:** Without currency assumptions, the combined share of sanctioned crude imports into China, India, and Türkiye rose from **4.81% to 9.65%** (2.01×, $p = 0.0008$) under the **Strict** definition (Russia + Iran + Venezuela) and from **5.79% to 12.54%** (2.17×, $p = 0.0109$) under the **Broad** definition (including Malaysia STS transshipment flows).
 * **Major Bilateral Reallocations:**
   * **India (`DGCIS` / `JODI`):** Russia's share surged from **2.22%** pre-war to **30.55%** post-war (level shift $= +17.11\text{ pp}$, $p < 0.0001$).
