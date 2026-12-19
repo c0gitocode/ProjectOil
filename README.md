@@ -92,6 +92,8 @@ Covered global crude imports stayed roughly flat (+1.2%): averaging `38,894 KBD`
 
 In Chinese customs data (`GACC`, excluding `russia`, `iran`, `venezuela`, `malaysia`, and `indonesia` from the benchmark basket), Russian crude shifted from a small pre-war premium (`-$0.36/bbl` spread) to an average post-war discount (`+$5.87/bbl`, a `$6.23/bbl` swing). In the level OLS regression (`N = 98`), a `$10/bbl` wider discount corresponds to roughly `+1.00 pp` higher Russian import share in China (`p = 0.1237`, $R^2 = 0.53$, Adj. $\bar{R}^2 = 0.44$).
 
+![Zero-assumption sanctioned crude shares among major buyers and covered global imports](docs/images/zero_assumption_shares.png)
+
 ### 3.2 Currency Settlement Findings (`data/assumptions/`)
 
 To estimate non-USD settlement, I paired physical partner volumes with piecewise-constant shares in [`china_alt_currency_shares.csv`](data/assumptions/china_alt_currency_shares.csv) and [`india_alt_currency_shares.csv`](data/assumptions/india_alt_currency_shares.csv). Every assumption is calibrated against primary reports, corporate filings, and trade tracking (full bibliography and methodology in [`data/assumptions/SOURCES.md`](data/assumptions/SOURCES.md)).
@@ -117,7 +119,13 @@ Because no official dataset breaks down settlement currency cargo by cargo, all 
 | Global Petroyuan Volume (KBD) | 63.62 | 2,705.74 | +918.83 (0.0018) | +80.57 (0.0000) | 0.945 / 0.935 | 124.77 (<0.0001) |
 | Global Petroyuan Share (%) | 0.16% | 6.84% | +2.385 (0.0014) | +0.201 (0.0000) | 0.944 / 0.935 | 121.60 (<0.0001) |
 
-*Note:* Petrodollar's `post` shift is positive even though its post-war mean is lower because the pre-war downward trend pulls the extrapolated baseline below post-war recovery levels. Across the `±5%` sensitivity band (`Low` to `High`), the Petroyuan share jump stays between `+1.962 pp` ($p = 0.004$) and `+3.469 pp` ($p < 0.001$), and its slope change between `+0.191` and `+0.208 pp/month` ($p < 0.001$). Max core `VIF` is `8.184` across all three series.
+*Note:* Petrodollar's `post` shift is positive even though its post-war mean is lower because the pre-war downward trend pulls the extrapolated baseline below post-war recovery levels. Across the `±5%` sensitivity band (`Low` to `High`), the Petroyuan share jump stays between `+1.962 pp` ($p = 0.004$) and `+3.469 pp` ($p < 0.001$), and its slope change between `+0.191` and `+0.208 pp/month` ($p < 0.001$). Max core `VIF` is `8.184` across all three series. Because settlement grew gradually from 2022 onward, the **49-month post-war average is `6.84%`**, while monthly readings reached **`~11%`** in late 2024 and early 2026.
+
+![Global Petrodollar vs. Petroyuan crude oil import volumes](docs/images/petrodollar_vs_petroyuan_global.png)
+
+![Global Petroyuan share of covered crude oil imports](docs/images/petroyuan_share_global.png)
+
+![China crude oil import currency settlement split](docs/images/china_currency_settlement_share.png)
 
 ---
 
@@ -160,6 +168,7 @@ ProjectOil/
 │   ├── assumptions/         # Settlement share CSVs and SOURCES.md
 │   ├── raw/                 # Cached EPDK docs and GACC CSVs
 │   └── processed/           # Cleaned KBD CSVs and oil_database.db
+├── docs/images/             # Selected charts embedded in README
 ├── outputs/                 # Econometric reports (.txt/.csv) and PNG plots
 ├── src/
 │   ├── config.py            # Dates, constants, file paths
